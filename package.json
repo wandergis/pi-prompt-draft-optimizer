@@ -1,0 +1,46 @@
+{
+  "name": "pi-prompt-optimizer",
+  "version": "0.1.0",
+  "description": "Pi extension that rewrites the prompt draft in the input editor with the current model, without sending it.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi",
+    "prompt",
+    "optimizer"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./extensions/prompt-optimizer/index.ts"
+    ]
+  },
+  "files": [
+    "extensions",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
