@@ -13,11 +13,11 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wandergis/pi-prompt-optimizer.git"
+    "url": "git+https://github.com/wandergis/pi-prompt-draft-optimizer.git"
   },
-  "homepage": "https://github.com/wandergis/pi-prompt-optimizer#readme",
+  "homepage": "https://github.com/wandergis/pi-prompt-draft-optimizer#readme",
   "bugs": {
-    "url": "https://github.com/wandergis/pi-prompt-optimizer/issues"
+    "url": "https://github.com/wandergis/pi-prompt-draft-optimizer/issues"
   },
   "publishConfig": {
     "access": "public"

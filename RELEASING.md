@@ -13,7 +13,7 @@
 在本机配置 secret（需要先 `gh auth login`）：
 
 ```bash
-gh secret set NPM_TOKEN --repo wandergis/pi-prompt-optimizer
+gh secret set NPM_TOKEN --repo wandergis/pi-prompt-draft-optimizer
 ```
 
 ## 发布新版本
@@ -31,7 +31,7 @@ git push origin main "v$version"
 也可以不创建 tag，手动触发当前 `package.json` 版本的发布：
 
 ```bash
-gh workflow run publish.yml --repo wandergis/pi-prompt-optimizer
+gh workflow run publish.yml --repo wandergis/pi-prompt-draft-optimizer
 ```
 
 npm 不允许重复发布同一个版本号，再次发布前需要先提升版本号。

@@ -1,4 +1,4 @@
-# pi-prompt-optimizer
+# pi-prompt-draft-optimizer
 
 [中文](README.md)
 
@@ -25,19 +25,19 @@ pi install npm:pi-prompt-draft-optimizer
 Install from GitHub:
 
 ```bash
-pi install git:github.com/wandergis/pi-prompt-optimizer
+pi install git:github.com/wandergis/pi-prompt-draft-optimizer
 ```
 
 Install from a local directory (use an absolute path):
 
 ```bash
-pi install /absolute/path/to/pi-prompt-optimizer
+pi install /absolute/path/to/pi-prompt-draft-optimizer
 ```
 
 Load once without changing settings:
 
 ```bash
-pi -e /absolute/path/to/pi-prompt-optimizer
+pi -e /absolute/path/to/pi-prompt-draft-optimizer
 ```
 
 ## Usage

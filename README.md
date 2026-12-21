@@ -1,4 +1,4 @@
-# pi-prompt-optimizer
+# pi-prompt-draft-optimizer
 
 [English](README.en.md)
 
@@ -25,19 +25,19 @@ pi install npm:pi-prompt-draft-optimizer
 从 GitHub 安装：
 
 ```bash
-pi install git:github.com/wandergis/pi-prompt-optimizer
+pi install git:github.com/wandergis/pi-prompt-draft-optimizer
 ```
 
 从本地目录安装（路径写绝对路径）：
 
 ```bash
-pi install /absolute/path/to/pi-prompt-optimizer
+pi install /absolute/path/to/pi-prompt-draft-optimizer
 ```
 
 临时加载一次，不写入设置：
 
 ```bash
-pi -e /absolute/path/to/pi-prompt-optimizer
+pi -e /absolute/path/to/pi-prompt-draft-optimizer
 ```
 
 ## 用法
