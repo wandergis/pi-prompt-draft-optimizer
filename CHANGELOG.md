@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.1] - 2026-12-21
+
+### Added
+
+- `.github/workflows/publish.yml`：推送 `v*` tag 或手动触发时运行类型检查、测试并发布到 npm。
+- `README.en.md`：英文版本，包含安装、使用和发布说明。
+
+### Changed
+
+- npm 包名改为 `@wandergis/pi-prompt-optimizer`。不带 scope 的 `pi-prompt-optimizer` 已被其他人发布到 npm。
+- `package.json` 增加 `publishConfig.access: "public"`、`homepage` 和 `bugs`。
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
