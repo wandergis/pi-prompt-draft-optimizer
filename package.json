@@ -1,5 +1,5 @@
 {
-  "name": "@wandergis/pi-prompt-optimizer",
+  "name": "pi-prompt-draft-optimizer",
   "version": "0.1.1",
   "description": "Pi extension that rewrites the prompt draft in the input editor with the current model, without sending it.",
   "keywords": [

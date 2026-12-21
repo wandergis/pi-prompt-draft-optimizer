@@ -16,10 +16,10 @@ A Pi extension that rewrites the prompt draft in the input editor with the curre
 
 ## Install
 
-Install from npm (the package uses the `@wandergis` scope because the unscoped `pi-prompt-optimizer` name is already taken on npm):
+Install from npm (the `pi-prompt-optimizer` name is already taken on npm, so the package is published as `pi-prompt-draft-optimizer`):
 
 ```bash
-pi install npm:@wandergis/pi-prompt-optimizer
+pi install npm:pi-prompt-draft-optimizer
 ```
 
 Install from GitHub:
@@ -58,7 +58,7 @@ Pi 1.10.0 clears the editor before running a slash command, so plain `/optimize`
 
 The repository publishes to npm through [`.github/workflows/publish.yml`](.github/workflows/publish.yml).
 
-- Package name: `@wandergis/pi-prompt-optimizer`.
+- Package name: `pi-prompt-draft-optimizer`.
 - Triggers: pushing a `v*` tag, or manually running the `publish` workflow (`workflow_dispatch`) from the Actions page.
 - Node version: the workflow uses Node 24; the package itself requires Node `>=22.19.0`.
 - Authentication: repository secret `NPM_TOKEN`. Create an npm granular access token with Read and write permission (or an automation token) on npmjs.com and store it as the secret. The workflow lets `actions/setup-node` write `.npmrc` through `registry-url`, then runs `npm publish --access public` with `NODE_AUTH_TOKEN`.

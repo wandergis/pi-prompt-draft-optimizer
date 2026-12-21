@@ -16,10 +16,10 @@ Pi 扩展：用当前模型改写输入框里的提示词草稿，把结果写�
 
 ## 安装
 
-从 npm 安装（包名带 `@wandergis` scope，npm 上不带 scope 的 `pi-prompt-optimizer` 已被其他人占用）：
+从 npm 安装（`pi-prompt-optimizer` 已被其他人占用，所以包名用 `pi-prompt-draft-optimizer`）：
 
 ```bash
-pi install npm:@wandergis/pi-prompt-optimizer
+pi install npm:pi-prompt-draft-optimizer
 ```
 
 从 GitHub 安装：
@@ -58,7 +58,7 @@ Pi 1.10.0 在提交斜杠命令前会清空输入框，所以在交互界面里�
 
 仓库通过 [`.github/workflows/publish.yml`](.github/workflows/publish.yml) 发布到 npm。
 
-- 包名：`@wandergis/pi-prompt-optimizer`。
+- 包名：`pi-prompt-draft-optimizer`。
 - 触发条件：推送 `v*` tag，或在 Actions 页面手动运行 `publish`（`workflow_dispatch`）。
 - Node 版本：workflow 使用 Node 24；包本身要求 Node `>=22.19.0`。
 - 认证：仓库 secret `NPM_TOKEN`。在 npmjs.com 创建一个有 Read and write 权限的 granular access token（或 automation token），写入 secret。workflow 通过 `actions/setup-node` 的 `registry-url` 生成 `.npmrc`，再用 `NODE_AUTH_TOKEN` 执行 `npm publish --access public`。

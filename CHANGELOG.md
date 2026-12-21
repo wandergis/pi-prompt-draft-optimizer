@@ -9,7 +9,7 @@
 
 ### Changed
 
-- npm 包名改为 `@wandergis/pi-prompt-optimizer`。不带 scope 的 `pi-prompt-optimizer` 已被其他人发布到 npm。
+- npm 包名改为 `pi-prompt-draft-optimizer`。`pi-prompt-optimizer` 已被其他人发布到 npm。
 - `package.json` 增加 `publishConfig.access: "public"`、`homepage` 和 `bugs`。
 
 ## [0.1.0] - 2026-12-21
