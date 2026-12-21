@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2] - 2026-12-21
+
+### Changed
+
+- GitHub 仓库名改为 `pi-prompt-draft-optimizer`，与 npm 包名一致；更新 `package.json` 的仓库链接和 README 的 GitHub 安装地址。
+
 ## [0.1.1] - 2026-12-21
 
 ### Added
