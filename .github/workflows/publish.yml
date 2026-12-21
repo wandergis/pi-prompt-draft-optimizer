@@ -1,5 +1,12 @@
 name: publish
 
+# Publishes through npm Trusted Publishing (OIDC). No npm token is needed:
+# the GitHub runner proves its identity to npm and gets a short-lived
+# credential per run.
+#
+# One-time setup on npmjs.com: package Settings -> Trusted publishing ->
+# GitHub Actions, with repository `pi-prompt-draft-optimizer`, workflow
+# filename `publish.yml`, and direct `npm publish` allowed.
 on:
   workflow_dispatch:
   push:
@@ -8,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # required for the npm OIDC token exchange
 
 jobs:
   publish:
@@ -15,10 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # No registry-url on purpose: setup-node writes an .npmrc with an
+      # _authToken entry, which makes npm skip the OIDC exchange.
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
       - name: Show toolchain
@@ -37,7 +46,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+      # Trusted publishing needs npm >= 11.5.1.
+      - run: npm install -g npm@latest
+
       - name: Publish to npm
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          unset NODE_AUTH_TOKEN
+          npm publish --access public
