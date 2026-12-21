@@ -14,6 +14,12 @@ Pi 扩展：用当前模型改写输入框里的提示词草稿，把结果写�
 
 ## 安装
 
+从 GitHub 安装：
+
+```bash
+pi install git:github.com/wandergis/pi-prompt-optimizer
+```
+
 从本地目录安装（路径写绝对路径）：
 
 ```bash

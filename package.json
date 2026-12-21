@@ -11,6 +11,10 @@
   ],
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wandergis/pi-prompt-optimizer.git"
+  },
   "pi": {
     "extensions": [
       "./extensions/prompt-optimizer/index.ts"
@@ -20,7 +24,8 @@
     "extensions",
     "src",
     "!src/**/*.test.ts",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "test": "vitest run",
