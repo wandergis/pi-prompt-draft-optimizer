@@ -7,7 +7,7 @@ Pi 扩展：把输入框里的提示词草稿（或 `/optimize` 后面的内容�
 ## 做什么
 
 - 用当前会话模型（`ctx.model`）发一次请求，system prompt 是提示词优化器指令，user 消息是草稿原文。
-- 保留原文语言，以及 `@[label](alma://...)`、`@file`、`@path`、`/command` 及其参数、路径、URL、代码块、行内代码、变量名。
+- 保留原文语言，以及 `@[label](...)` 引用链接、`@file`、`@path`、`/command` 及其参数、路径、URL、代码块、行内代码、变量名。
 - 只改写提示词本身；一句话的问题不扩写；只在能提升清晰度时加结构。
 - 请求超时 45 秒，`cacheRetention: "none"`。
 - 清理模型输出：去首尾空白，剥掉包住整段的一层 markdown 围栏，剥掉成对的外层引号（原文本身以引号开头时不剥）；清理后为空则保留原文。
@@ -66,3 +66,7 @@ npm test
 - `src/prompt.ts`：优化器的 system prompt。
 - `src/clean.ts`：输出清理函数（剥围栏、剥引号）。
 - `test/`：清理函数和扩展命令的单测。
+
+---
+
+Inspired by Alma.

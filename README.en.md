@@ -7,7 +7,7 @@ A Pi extension that rewrites a prompt draft (either the editor content or the te
 ## What it does
 
 - Sends one request with the current session model (`ctx.model`): the system prompt contains prompt-optimizer instructions, and the user message is the original draft.
-- Keeps the original language and preserves `@[label](alma://...)`, `@file`, `@path`, `/command` and its arguments, paths, URLs, code blocks, inline code, and variable names.
+- Keeps the original language and preserves `@[label](...)` reference links, `@file`, `@path`, `/command` and its arguments, paths, URLs, code blocks, inline code, and variable names.
 - Rewrites only the prompt itself. It does not expand a one-sentence question into a long answer and adds structure only when it improves clarity.
 - Uses a 45-second timeout and `cacheRetention: "none"`.
 - Cleans the model output: trims whitespace, strips one outer markdown code fence wrapping the whole text, strips paired outer quotes (skipped when the original draft starts with a quote), and falls back to the original draft when nothing remains.
@@ -66,3 +66,7 @@ npm test
 - `src/prompt.ts`: system prompt for the optimizer.
 - `src/clean.ts`: output cleanup helpers (fences and quotes).
 - `test/`: unit tests for cleanup and extension commands.
+
+---
+
+Inspired by Alma.

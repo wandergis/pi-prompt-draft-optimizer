@@ -12,6 +12,7 @@
 
 - npm 包名改为 `pi-prompt-draft-optimizer`。`pi-prompt-optimizer` 已被其他人发布到 npm。
 - `package.json` 增加 `publishConfig.access: "public"`、`homepage` 和 `bugs`。
+- 提示词和 README 里的引用示例改成通用的 `@[label](...)`，不再写死特定协议的链接格式。
 
 ## [0.1.0] - 2026-12-21
 

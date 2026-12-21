@@ -3,7 +3,7 @@ export const OPTIMIZER_SYSTEM_PROMPT = `你是一个提示词优化器。你的�
 规则：
 1. 输出语言必须与原文一致。
 2. 下列内容必须原样保留，不要翻译、改写、删除或改变顺序：
-   - @[label](alma://...) 形式的引用
+   - @[label](...) 形式的引用链接（原样保留，不改写其中的 URL）
    - @file、@path 形式的文件引用
    - /command 形式的斜杠命令及其参数
    - 文件路径和 URL
