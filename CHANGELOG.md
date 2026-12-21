@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3] - 2026-12-21
+
+### Changed
+
+- `.github/workflows/publish.yml` 改用 npm Trusted Publishing（OIDC），不再使用 `NPM_TOKEN`。
+
 ## [0.1.2] - 2026-12-21
 
 ### Changed
