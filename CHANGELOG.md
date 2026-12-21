@@ -5,7 +5,8 @@
 ### Added
 
 - `.github/workflows/publish.yml`：推送 `v*` tag 或手动触发时运行类型检查、测试并发布到 npm。
-- `README.en.md`：英文版本，包含安装、使用和发布说明。
+- `README.en.md`：英文版本，包含安装和使用说明。
+- `RELEASING.md`：npm 发布流程、secret 配置和发布命令。
 
 ### Changed
 

@@ -85,7 +85,7 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 	async function runOptimize(draft: string, ctx: ExtensionContext): Promise<void> {
 		if (draft.trim().length === 0) {
 			ctx.ui.notify(
-				"输入框没有可优化的草稿。保留草稿后按 Ctrl+Alt+O，或用 /optimize <草稿> 传入文本。",
+				"没有可优化的草稿。用 /optimize 后面直接跟你的提示词，或在输入框写好后按 Ctrl+Alt+O。",
 				"warning",
 			);
 			return;
