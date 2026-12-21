@@ -51,4 +51,4 @@ npm test
 - `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert` 和 `Ctrl+Shift+O`。
 - `src/prompt.ts`：优化器的 system prompt。
 - `src/clean.ts`：输出清理函数（剥围栏、剥引号）。
-- `test/clean.test.ts`：清理函数单测。
+- `test/`：清理函数和扩展命令的单测。
