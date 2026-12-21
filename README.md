@@ -28,7 +28,7 @@ pi -e /absolute/path/to/pi-prompt-optimizer
 
 ## 用法
 
-在输入框写好草稿，按 `Ctrl+Shift+O`。状态栏显示“优化中…”后，优化结果会替换输入框里的草稿。检查并按需修改，按回车发送。
+在输入框写好草稿，按 `Ctrl+Alt+O`。状态栏显示“优化中…”后，优化结果会替换输入框里的草稿。检查并按需修改，按回车发送。
 
 `/optimize` 读取输入框当前草稿，也可以直接带参数：
 
@@ -36,7 +36,7 @@ pi -e /absolute/path/to/pi-prompt-optimizer
 /optimize 把这段提示词改清楚：帮我看看这个报错 ...
 ```
 
-Pi 1.10.0 在提交斜杠命令前会清空输入框，所以在交互界面里直接输入 `/optimize` 时输入框是空的。保留草稿的场景请用 `Ctrl+Shift+O`，或者把草稿放在 `/optimize` 后面。
+Pi 1.10.0 在提交斜杠命令前会清空输入框，所以在交互界面里直接输入 `/optimize` 时输入框是空的。保留草稿的场景请用 `Ctrl+Alt+O`，或者把草稿放在 `/optimize` 后面。
 
 `/revert` 把上一次优化前的原文写回输入框。这份原文只存在内存里，重启 Pi 后失效。`setEditorText` 本身也会进撤销栈，`Ctrl+-` 同样能撤销。
 
@@ -48,7 +48,7 @@ npm run typecheck
 npm test
 ```
 
-- `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert` 和 `Ctrl+Shift+O`。
+- `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert` 和 `Ctrl+Alt+O`。
 - `src/prompt.ts`：优化器的 system prompt。
 - `src/clean.ts`：输出清理函数（剥围栏、剥引号）。
 - `test/`：清理函数和扩展命令的单测。

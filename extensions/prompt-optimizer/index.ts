@@ -5,7 +5,7 @@ import { OPTIMIZER_SYSTEM_PROMPT } from "../../src/prompt.js";
 
 const TIMEOUT_MS = 45_000;
 const STATUS_KEY = "prompt-optimizer";
-const OPTIMIZE_SHORTCUT = "ctrl+shift+o";
+const OPTIMIZE_SHORTCUT = "ctrl+alt+o";
 
 function describeError(error: unknown): string {
 	if (error instanceof Error) {
@@ -85,7 +85,7 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 	async function runOptimize(draft: string, ctx: ExtensionContext): Promise<void> {
 		if (draft.trim().length === 0) {
 			ctx.ui.notify(
-				"输入框没有可优化的草稿。保留草稿后按 Ctrl+Shift+O，或用 /optimize <草稿> 传入文本。",
+				"输入框没有可优化的草稿。保留草稿后按 Ctrl+Alt+O，或用 /optimize <草稿> 传入文本。",
 				"warning",
 			);
 			return;

@@ -147,11 +147,11 @@ describe("prompt optimizer extension", () => {
 		expect(h.editor.text).toBe("draft");
 	});
 
-	it("optimizes the draft through the Ctrl+Shift+O shortcut", async () => {
+	it("optimizes the draft through the Ctrl+Alt+O shortcut", async () => {
 		const h = createHarness(async () => stopResponse("更清晰的提示词"));
 		h.editor.text = "草稿";
 
-		const shortcut = h.shortcuts.get("ctrl+shift+o");
+		const shortcut = h.shortcuts.get("ctrl+alt+o");
 		expect(shortcut).toBeDefined();
 		await shortcut!.handler(h.ctx);
 
@@ -164,7 +164,7 @@ describe("prompt optimizer extension", () => {
 		const h = createHarness(async () => stopResponse("x"));
 		h.editor.text = "";
 
-		await h.shortcuts.get("ctrl+shift+o")!.handler(h.ctx);
+		await h.shortcuts.get("ctrl+alt+o")!.handler(h.ctx);
 
 		expect(h.complete).not.toHaveBeenCalled();
 		expect(h.notifications.at(-1)?.type).toBe("warning");
