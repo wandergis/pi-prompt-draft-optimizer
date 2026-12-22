@@ -106,7 +106,8 @@ describe("prompt optimizer extension", () => {
 		expect(h.complete).toHaveBeenCalledTimes(1);
 		const [model, context, options] = h.complete.mock.calls[0]!;
 		expect(model).toBe(h.ctx.model);
-		expect(context.systemPrompt).toContain("提示词优化器");
+		expect(context.systemPrompt).toContain("prompt optimizer");
+		expect(context.systemPrompt).toContain("EXACT SAME LANGUAGE");
 		expect(context.messages).toHaveLength(1);
 		expect(context.messages[0].role).toBe("user");
 		expect(context.messages[0].content).toEqual([{ type: "text", text: "原来的草稿" }]);
@@ -353,5 +354,91 @@ describe("prompt optimizer extension", () => {
 		await h.commands.get("revert")!.handler("", h.ctx);
 
 		expect(h.notifications).toEqual([{ message: "没有可还原的原文。", type: "info" }]);
+	});
+
+	it("includes session context before the draft in the user message", async () => {
+		const h = createHarness(async () => stopResponse("优化后的草稿"));
+		const ctx = h.ctx as unknown as { cwd?: string; sessionManager?: unknown };
+		ctx.cwd = "/repo/demo";
+		ctx.sessionManager = {
+			getSessionName: () => "修复登录",
+			getBranch: () => [
+				{ type: "message", message: { role: "user", content: "登录为什么会失败？" } },
+				{
+					type: "message",
+					message: {
+						role: "assistant",
+						content: [
+							{ type: "thinking", thinking: "先看一下认证逻辑" },
+							{ type: "text", text: "我先检查 auth.ts" },
+						],
+					},
+				},
+				{ type: "message", message: { role: "toolResult", content: "tool output" } },
+			],
+		};
+		h.editor.text = "帮我修一下登录";
+
+		await h.commands.get("optimize")!.handler("", h.ctx);
+
+		const messageText = h.complete.mock.calls[0]![1].messages[0].content[0].text as string;
+		expect(messageText).toContain("<context>");
+		expect(messageText).toContain("cwd: /repo/demo");
+		expect(messageText).toContain("session: 修复登录");
+		expect(messageText).toContain("recent messages:");
+		expect(messageText).toContain("user: 登录为什么会失败？");
+		expect(messageText).toContain("assistant: 我先检查 auth.ts");
+		expect(messageText).not.toContain("先看一下认证逻辑");
+		expect(messageText).not.toContain("tool output");
+		expect(messageText).toMatch(/<\/context>\n\n帮我修一下登录$/);
+	});
+
+	it("omits the context block when no context is available", async () => {
+		const h = createHarness(async () => stopResponse("优化后的草稿"));
+		h.editor.text = "原始草稿";
+
+		await h.commands.get("optimize")!.handler("", h.ctx);
+
+		const messageText = h.complete.mock.calls[0]![1].messages[0].content[0].text as string;
+		expect(messageText).toBe("原始草稿");
+	});
+
+	it("truncates drafts at 24000 characters before sending them to the model", async () => {
+		const h = createHarness(async () => stopResponse("优化结果"));
+		const draft = `${"a".repeat(24_010)}TAIL`;
+		h.editor.text = draft;
+
+		await h.commands.get("optimize")!.handler("", h.ctx);
+
+		const messageText = h.complete.mock.calls[0]![1].messages[0].content[0].text as string;
+		expect(messageText).toBe("a".repeat(24_000));
+		expect(messageText).not.toContain("TAIL");
+	});
+
+	it("warns and keeps the original draft when preserved tokens are missing", async () => {
+		const draft = "帮我看看 @src/app.ts 的报错，跑一下 /test --watch：\n```ts\nconst x = 1;\n```";
+		const h = createHarness(async () => stopResponse("帮我检查代码并运行测试。"));
+		h.editor.text = draft;
+
+		await h.commands.get("optimize")!.handler("", h.ctx);
+
+		expect(h.editor.text).toBe(draft);
+		expect(h.notifications.at(-1)?.type).toBe("warning");
+		expect(h.notifications.at(-1)?.message).toContain("@src/app.ts");
+		expect(h.notifications.at(-1)?.message).toContain("已回退");
+		expect(h.statuses.at(-1)).toEqual({ key: "prompt-optimizer", text: undefined });
+	});
+
+	it("writes back the result when preserved tokens are kept", async () => {
+		const draft = "帮我看看 @src/app.ts 的报错，跑一下 /test --watch：\n```ts\nconst x = 1;\n```";
+		const optimized = "请检查 @src/app.ts 的报错，然后运行 /test --watch：\n```ts\nconst x = 1;\n```";
+		const h = createHarness(async () => stopResponse(optimized));
+		h.editor.text = draft;
+
+		await h.commands.get("optimize")!.handler("", h.ctx);
+
+		expect(h.editor.text).toBe(optimized);
+		expect(h.notifications.at(-1)?.type).toBe("info");
+		expect(h.notifications.at(-1)?.message).toContain("已写回输入框");
 	});
 });

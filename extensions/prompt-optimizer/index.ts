@@ -1,6 +1,11 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 import { cleanOptimizedText } from "../../src/clean.js";
+import {
+	buildOptimizerUserMessage,
+	extractRecentMessagesFromBranch,
+	truncateDraft,
+} from "../../src/context.js";
 import { OPTIMIZER_SYSTEM_PROMPT } from "../../src/prompt.js";
 import {
 	formatShortcutLabel,
@@ -10,6 +15,7 @@ import {
 	SHORTCUT_ENV,
 	SHORTCUT_FLAG,
 } from "../../src/shortcut.js";
+import { findMissingPreservedTokens, formatMissingTokens } from "../../src/validate.js";
 
 const TIMEOUT_MS = 45_000;
 const STATUS_KEY = "prompt-optimizer";
@@ -36,6 +42,13 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 			return;
 		}
 
+		const modelDraft = truncateDraft(draft);
+		const userMessage = buildOptimizerUserMessage(modelDraft, {
+			cwd: ctx.cwd,
+			sessionName: ctx.sessionManager?.getSessionName?.(),
+			recentMessages: extractRecentMessagesFromBranch(ctx.sessionManager?.getBranch?.() ?? []),
+		});
+
 		const signal = AbortSignal.timeout(TIMEOUT_MS);
 		ctx.ui.setStatus(STATUS_KEY, "优化中…");
 		try {
@@ -46,7 +59,7 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 					messages: [
 						{
 							role: "user",
-							content: [{ type: "text", text: draft }],
+							content: [{ type: "text", text: userMessage }],
 							timestamp: Date.now(),
 						},
 					],
@@ -71,8 +84,18 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 				.map((block) => block.text)
 				.join("\n");
 			const result = cleanOptimizedText(rawText, draft);
+			const missingTokens = findMissingPreservedTokens(modelDraft, result);
 
 			lastOriginal = draft;
+			if (missingTokens.length > 0) {
+				ctx.ui.setEditorText(draft);
+				ctx.ui.notify(
+					`优化结果缺少必须保留的内容（${formatMissingTokens(missingTokens)}），已回退并保留原文。`,
+					"warning",
+				);
+				return;
+			}
+
 			ctx.ui.setEditorText(result);
 
 			if (!rawText.trim()) {
