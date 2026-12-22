@@ -54,6 +54,34 @@ You can also write a draft in the editor and press `Ctrl+Alt+O` to optimize the 
 
 `/revert` writes the text from before the last optimization back to the editor. That original text is kept in memory only and is lost after Pi restarts. `setEditorText` also enters the editor undo stack, so `Ctrl+-` can undo it as well.
 
+## Shortcut configuration
+
+The default shortcut is `Ctrl+Alt+O`. Override it with one of the following options; priority runs from high to low:
+
+1. CLI flag:
+
+```bash
+pi --optimize-shortcut ctrl+alt+p
+```
+
+2. Environment variable:
+
+```bash
+PI_PROMPT_OPTIMIZER_SHORTCUT=ctrl+alt+p pi
+```
+
+3. `~/.pi/agent/settings.json`:
+
+```json
+{
+  "promptOptimizer": {
+    "shortcut": "ctrl+alt+p"
+  }
+}
+```
+
+The shortcut uses Pi's KeyId format (for example `ctrl+alt+p`, `shift+tab`, `f9`). Set it to `off` to skip shortcut registration; `/optimize` and `/revert` keep working. Invalid values show a warning and fall back to `Ctrl+Alt+O`. Restart Pi or run `/reload` after changing the setting.
+
 ## Development
 
 ```bash
@@ -65,6 +93,7 @@ npm test
 - `extensions/prompt-optimizer/index.ts`: extension entry point; registers `/optimize`, `/revert`, and `Ctrl+Alt+O`.
 - `src/prompt.ts`: system prompt for the optimizer.
 - `src/clean.ts`: output cleanup helpers (fences and quotes).
+- `src/shortcut.ts`: shortcut config parsing, validation, and formatting.
 - `test/`: unit tests for cleanup and extension commands.
 
 ---

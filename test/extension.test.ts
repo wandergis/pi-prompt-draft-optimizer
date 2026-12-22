@@ -1,24 +1,47 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import promptOptimizerExtension from "../extensions/prompt-optimizer/index.js";
+import { SHORTCUT_ENV, SHORTCUT_FLAG } from "../src/shortcut.js";
 
 type CommandHandler = (args: string, ctx: ExtensionContext) => Promise<void>;
 type ShortcutHandler = (ctx: ExtensionContext) => Promise<void> | void;
+type EventHandler = (event: unknown, ctx: ExtensionContext) => Promise<void> | void;
 
 function stopResponse(text: string) {
 	return { stopReason: "stop", content: [{ type: "text", text }] };
 }
 
-function createHarness(completeImpl: (model: unknown, context: any, options: any) => Promise<any>) {
+type HarnessOptions = {
+	flag?: unknown;
+	settings?: unknown;
+};
+
+function createHarness(
+	completeImpl: (model: unknown, context: any, options: any) => Promise<any>,
+	options: HarnessOptions = {},
+) {
 	const commands = new Map<string, { description?: string; handler: CommandHandler }>();
 	const shortcuts = new Map<string, { description?: string; handler: ShortcutHandler }>();
+	const flags = new Map<string, { description?: string; type: string; default?: unknown }>();
+	const eventHandlers = new Map<string, EventHandler[]>();
+
 	const fakePi = {
-		registerCommand: (name: string, options: { description?: string; handler: CommandHandler }) => {
-			commands.set(name, options);
+		registerCommand: (name: string, commandOptions: { description?: string; handler: CommandHandler }) => {
+			commands.set(name, commandOptions);
 		},
-		registerShortcut: (key: string, options: { description?: string; handler: ShortcutHandler }) => {
-			shortcuts.set(key, options);
+		registerShortcut: (key: string, shortcutOptions: { description?: string; handler: ShortcutHandler }) => {
+			shortcuts.set(key, shortcutOptions);
+		},
+		registerFlag: (name: string, flagOptions: { description?: string; type: string; default?: unknown }) => {
+			flags.set(name, flagOptions);
+		},
+		getFlag: (name: string) => (name === SHORTCUT_FLAG ? options.flag : undefined),
+		getSettings: () => options.settings ?? {},
+		on: (event: string, handler: EventHandler) => {
+			const handlers = eventHandlers.get(event) ?? [];
+			handlers.push(handler);
+			eventHandlers.set(event, handlers);
 		},
 	} as unknown as ExtensionAPI;
 
@@ -46,10 +69,34 @@ function createHarness(completeImpl: (model: unknown, context: any, options: any
 		modelRegistry: { complete },
 	} as unknown as ExtensionContext;
 
-	return { commands, shortcuts, editor, statuses, notifications, complete, ctx };
+	const startSession = async () => {
+		for (const handler of eventHandlers.get("session_start") ?? []) {
+			await handler({ type: "session_start", reason: "startup" }, ctx);
+		}
+	};
+
+	return {
+		commands,
+		shortcuts,
+		flags,
+		editor,
+		statuses,
+		notifications,
+		complete,
+		ctx,
+		startSession,
+	};
 }
 
 describe("prompt optimizer extension", () => {
+	beforeEach(() => {
+		vi.stubEnv(SHORTCUT_ENV, "");
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
 	it("optimizes the editor draft, clears status, and reverts", async () => {
 		const h = createHarness(async () => stopResponse('```markdown\n"优化后的提示词"\n```'));
 		h.editor.text = "原来的草稿";
@@ -147,8 +194,24 @@ describe("prompt optimizer extension", () => {
 		expect(h.editor.text).toBe("draft");
 	});
 
+	it("registers the optimize-shortcut CLI flag", () => {
+		const h = createHarness(async () => stopResponse("x"));
+		expect(h.flags.get(SHORTCUT_FLAG)?.type).toBe("string");
+	});
+
+	it("registers the default shortcut on session_start", async () => {
+		const h = createHarness(async () => stopResponse("x"));
+
+		expect(h.shortcuts.size).toBe(0);
+		await h.startSession();
+
+		expect([...h.shortcuts.keys()]).toEqual(["ctrl+alt+o"]);
+		expect(h.notifications).toHaveLength(0);
+	});
+
 	it("optimizes the draft through the Ctrl+Alt+O shortcut", async () => {
 		const h = createHarness(async () => stopResponse("更清晰的提示词"));
+		await h.startSession();
 		h.editor.text = "草稿";
 
 		const shortcut = h.shortcuts.get("ctrl+alt+o");
@@ -160,8 +223,99 @@ describe("prompt optimizer extension", () => {
 		expect(h.notifications.at(-1)!.type).toBe("info");
 	});
 
+	it("uses the env shortcut and leaves the default key unregistered", async () => {
+		vi.stubEnv(SHORTCUT_ENV, "ctrl+alt+p");
+		const h = createHarness(async () => stopResponse("优化后的草稿"));
+
+		await h.startSession();
+
+		expect(h.shortcuts.has("ctrl+alt+p")).toBe(true);
+		expect(h.shortcuts.has("ctrl+alt+o")).toBe(false);
+		h.editor.text = "草稿";
+		await h.shortcuts.get("ctrl+alt+p")!.handler(h.ctx);
+		expect(h.editor.text).toBe("优化后的草稿");
+	});
+
+	it("uses the shortcut from settings.json", async () => {
+		const h = createHarness(async () => stopResponse("x"), {
+			settings: { promptOptimizer: { shortcut: " Ctrl+Shift+U " } },
+		});
+
+		await h.startSession();
+
+		expect([...h.shortcuts.keys()]).toEqual(["ctrl+shift+u"]);
+		expect(h.notifications).toHaveLength(0);
+	});
+
+	it("prefers CLI flag over env and settings", async () => {
+		vi.stubEnv(SHORTCUT_ENV, "ctrl+alt+p");
+		const h = createHarness(async () => stopResponse("x"), {
+			flag: "alt+enter",
+			settings: { promptOptimizer: { shortcut: "ctrl+shift+u" } },
+		});
+
+		await h.startSession();
+
+		expect([...h.shortcuts.keys()]).toEqual(["alt+enter"]);
+	});
+
+	it("prefers env over settings", async () => {
+		vi.stubEnv(SHORTCUT_ENV, "ctrl+alt+p");
+		const h = createHarness(async () => stopResponse("x"), {
+			settings: { promptOptimizer: { shortcut: "ctrl+shift+u" } },
+		});
+
+		await h.startSession();
+
+		expect([...h.shortcuts.keys()]).toEqual(["ctrl+alt+p"]);
+	});
+
+	it("notifies and falls back to the default shortcut on an invalid value", async () => {
+		vi.stubEnv(SHORTCUT_ENV, "ctrl+ctrl+a");
+		const h = createHarness(async () => stopResponse("x"));
+
+		await expect(h.startSession()).resolves.toBeUndefined();
+
+		expect([...h.shortcuts.keys()]).toEqual(["ctrl+alt+o"]);
+		expect(h.notifications).toHaveLength(1);
+		expect(h.notifications[0]!.type).toBe("warning");
+		expect(h.notifications[0]!.message).toContain("无效");
+		expect(h.notifications[0]!.message).toContain("Ctrl+Alt+O");
+	});
+
+	it("skips shortcut registration when configured as off", async () => {
+		vi.stubEnv(SHORTCUT_ENV, "OFF");
+		const h = createHarness(async () => stopResponse("优化结果"));
+
+		await h.startSession();
+
+		expect(h.shortcuts.size).toBe(0);
+		expect(h.notifications).toHaveLength(0);
+
+		await h.commands.get("optimize")!.handler("帮我看看这个报错", h.ctx);
+		expect(h.editor.text).toBe("优化结果");
+		expect(h.complete).toHaveBeenCalledTimes(1);
+
+		h.editor.text = "";
+		const before = h.notifications.length;
+		await h.commands.get("optimize")!.handler("", h.ctx);
+		expect(h.notifications).toHaveLength(before + 1);
+		expect(h.notifications.at(-1)?.type).toBe("warning");
+		expect(h.notifications.at(-1)?.message).not.toContain("按");
+	});
+
+	it("mentions the configured shortcut in the empty-draft hint", async () => {
+		const h = createHarness(async () => stopResponse("x"), { flag: "alt+enter" });
+		await h.startSession();
+
+		await h.commands.get("optimize")!.handler("", h.ctx);
+
+		expect(h.notifications.at(-1)?.message).toContain("Alt+Enter");
+	});
+
 	it("warns when the shortcut runs on an empty editor", async () => {
 		const h = createHarness(async () => stopResponse("x"));
+		await h.startSession();
 		h.editor.text = "";
 
 		await h.shortcuts.get("ctrl+alt+o")!.handler(h.ctx);

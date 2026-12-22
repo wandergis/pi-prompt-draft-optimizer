@@ -2,10 +2,19 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 
 import { cleanOptimizedText } from "../../src/clean.js";
 import { OPTIMIZER_SYSTEM_PROMPT } from "../../src/prompt.js";
+import {
+	formatShortcutLabel,
+	formatShortcutSource,
+	readShortcutFromSettings,
+	resolveShortcutChoice,
+	SHORTCUT_ENV,
+	SHORTCUT_FLAG,
+} from "../../src/shortcut.js";
 
 const TIMEOUT_MS = 45_000;
 const STATUS_KEY = "prompt-optimizer";
-const OPTIMIZE_SHORTCUT = "ctrl+alt+o";
+
+type ShortcutKey = Parameters<ExtensionAPI["registerShortcut"]>[0];
 
 function describeError(error: unknown): string {
 	if (error instanceof Error) {
@@ -17,6 +26,8 @@ function describeError(error: unknown): string {
 export default function promptOptimizerExtension(pi: ExtensionAPI) {
 	let lastOriginal: string | undefined;
 	let optimizing = false;
+	let activeShortcut: string | undefined;
+	let shortcutResolved = false;
 
 	async function optimizeDraft(draft: string, ctx: ExtensionContext): Promise<void> {
 		const model = ctx.model;
@@ -84,10 +95,10 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 
 	async function runOptimize(draft: string, ctx: ExtensionContext): Promise<void> {
 		if (draft.trim().length === 0) {
-			ctx.ui.notify(
-				"没有可优化的草稿。用 /optimize 后面直接跟你的提示词，或在输入框写好后按 Ctrl+Alt+O。",
-				"warning",
-			);
+			const shortcutHint = activeShortcut
+				? `，或在输入框写好后按 ${formatShortcutLabel(activeShortcut)}`
+				: "";
+			ctx.ui.notify(`没有可优化的草稿。用 /optimize 后面直接跟你的提示词${shortcutHint}。`, "warning");
 			return;
 		}
 		if (optimizing) {
@@ -130,12 +141,53 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 		},
 	});
 
-	// Pi clears the editor before an extension command runs, so the shortcut is
-	// the way to optimize a draft that is still sitting in the input box.
-	pi.registerShortcut(OPTIMIZE_SHORTCUT, {
-		description: "优化输入框草稿",
-		handler: async (ctx) => {
-			await runOptimize(ctx.ui.getEditorText(), ctx);
-		},
+	pi.registerFlag(SHORTCUT_FLAG, {
+		description: "快捷键：优化输入框草稿（Pi KeyId 格式，例如 ctrl+alt+p；off 表示关闭）",
+		type: "string",
+	});
+
+	// getSettings() and CLI flag values are only available once extensions are
+	// bound, so resolve the shortcut on session_start before the UI reads
+	// registered shortcuts. Pi clears the editor before an extension command
+	// runs, so the shortcut is how a draft still in the input box is optimized.
+	pi.on("session_start", (_event, ctx) => {
+		if (shortcutResolved) return;
+		shortcutResolved = true;
+
+		let settings: unknown;
+		try {
+			settings = pi.getSettings();
+		} catch {
+			settings = undefined;
+		}
+
+		const choice = resolveShortcutChoice({
+			flag: pi.getFlag(SHORTCUT_FLAG),
+			env: process.env[SHORTCUT_ENV],
+			settings: readShortcutFromSettings(settings),
+		});
+
+		let keyToRegister: string;
+		if (choice.kind === "invalid") {
+			activeShortcut = choice.fallback;
+			keyToRegister = choice.fallback;
+			ctx.ui.notify(
+				`快捷键配置 "${choice.value}"（来自 ${formatShortcutSource(choice.source)}）无效，已回退到默认快捷键 ${formatShortcutLabel(choice.fallback)}。合法示例：ctrl+alt+p，或设为 off 关闭快捷键。`,
+				"warning",
+			);
+		} else if (choice.kind === "off") {
+			activeShortcut = undefined;
+			return;
+		} else {
+			activeShortcut = choice.key;
+			keyToRegister = choice.key;
+		}
+
+		pi.registerShortcut(keyToRegister as ShortcutKey, {
+			description: "优化输入框草稿",
+			handler: async (shortcutCtx) => {
+				await runOptimize(shortcutCtx.ui.getEditorText(), shortcutCtx);
+			},
+		});
 	});
 }

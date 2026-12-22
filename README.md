@@ -54,6 +54,34 @@ pi -e /absolute/path/to/pi-prompt-draft-optimizer
 
 `/revert` 把上一次优化前的原文写回输入框。这份原文只存在内存里，重启 Pi 后失效。`setEditorText` 本身也会进撤销栈，`Ctrl+-` 同样能撤销。
 
+## 配置快捷键
+
+默认快捷键是 `Ctrl+Alt+O`。可以用以下方式修改，优先级从高到低：
+
+1. CLI 参数：
+
+```bash
+pi --optimize-shortcut ctrl+alt+p
+```
+
+2. 环境变量：
+
+```bash
+PI_PROMPT_OPTIMIZER_SHORTCUT=ctrl+alt+p pi
+```
+
+3. `~/.pi/agent/settings.json`：
+
+```json
+{
+  "promptOptimizer": {
+    "shortcut": "ctrl+alt+p"
+  }
+}
+```
+
+快捷键使用 Pi 的 KeyId 格式（例如 `ctrl+alt+p`、`shift+tab`、`f9`）。设为 `off` 时不注册快捷键，`/optimize` 和 `/revert` 仍然可用。配置非法时会显示警告并回退到默认快捷键 `Ctrl+Alt+O`。修改后重启 Pi 或运行 `/reload` 生效。
+
 ## 开发
 
 ```bash
@@ -65,6 +93,7 @@ npm test
 - `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert` 和 `Ctrl+Alt+O`。
 - `src/prompt.ts`：优化器的 system prompt。
 - `src/clean.ts`：输出清理函数（剥围栏、剥引号）。
+- `src/shortcut.ts`：快捷键配置解析、校验和格式化。
 - `test/`：清理函数和扩展命令的单测。
 
 ---
