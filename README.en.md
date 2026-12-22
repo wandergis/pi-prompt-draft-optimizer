@@ -6,11 +6,14 @@ A Pi extension that rewrites a prompt draft (either the editor content or the te
 
 ## What it does
 
-- Sends one request with the current session model (`ctx.model`): the system prompt contains prompt-optimizer instructions, and the user message is the original draft.
-- Keeps the original language and preserves `@[label](...)` reference links, `@file`, `@path`, `/command` and its arguments, paths, URLs, code blocks, inline code, and variable names.
-- Rewrites only the prompt itself. It does not expand a one-sentence question into a long answer and adds structure only when it improves clarity.
+- Sends one request with the current session model (`ctx.model`): the system prompt is an English prompt-optimizer instruction set, and the user message contains a `<context>` block followed by the draft.
+- The context block includes the current working directory, session name, and brief excerpts of recent user/assistant messages. It is only used to understand the project and intent, and never copied into the output.
+- Drafts longer than 24000 characters are truncated before sending to the model.
+- Matches the original language and preserves `@[label](...)` references, `@file`/`@path`/`@agent`/`@skill` mentions, `/command` and its arguments, paths, URLs, code blocks, inline code, error messages, variable names, and symbol names.
+- Rewrites only the prompt itself, keeps one-sentence questions short, and adds structure (bullet points, numbered steps, expected output format, or clarifying constraints) only when it improves clarity.
 - Uses a 45-second timeout and `cacheRetention: "none"`.
 - Cleans the model output: trims whitespace, strips one outer markdown code fence wrapping the whole text, strips paired outer quotes (skipped when the original draft starts with a quote), and falls back to the original draft when nothing remains.
+- Post-validates that `@[...](...)` references, @ mentions, `/command` tokens, and code blocks from the draft survived; if anything is missing it warns and keeps the original draft.
 - Shows `优化中…` in the status bar while the request runs and clears it on success, failure, or timeout.
 - Reports errors with a readable notification instead of letting the Pi process crash.
 
@@ -93,6 +96,8 @@ npm test
 - `extensions/prompt-optimizer/index.ts`: extension entry point; registers `/optimize`, `/revert`, and `Ctrl+Alt+O`.
 - `src/prompt.ts`: system prompt for the optimizer.
 - `src/clean.ts`: output cleanup helpers (fences and quotes).
+- `src/context.ts`: draft truncation and session context block builder.
+- `src/validate.ts`: preserved-content extraction and validation (references, mentions, commands, code blocks).
 - `src/shortcut.ts`: shortcut config parsing, validation, and formatting.
 - `test/`: unit tests for cleanup and extension commands.
 
