@@ -52,7 +52,7 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 		const signal = AbortSignal.timeout(TIMEOUT_MS);
 		ctx.ui.setStatus(STATUS_KEY, "优化中…");
 		try {
-			const response = await ctx.modelRegistry.complete(
+			const stream = ctx.modelRegistry.streamSimple(
 				model,
 				{
 					systemPrompt: OPTIMIZER_SYSTEM_PROMPT,
@@ -64,8 +64,9 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 						},
 					],
 				},
-				{ signal, cacheRetention: "none" },
+				{ signal, reasoning: "minimal", cacheRetention: "none" },
 			);
+			const response = await stream.result();
 
 			if (signal.aborted) {
 				ctx.ui.notify("优化超时（45 秒），请重试。", "error");

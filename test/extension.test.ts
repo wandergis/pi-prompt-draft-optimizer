@@ -62,11 +62,13 @@ function createHarness(
 			notifications.push({ message, type });
 		},
 	};
-	const complete = vi.fn(completeImpl);
+	const streamSimple = vi.fn((model: unknown, context: any, options: any) => ({
+		result: async () => completeImpl(model, context, options),
+	}));
 	const ctx = {
 		ui,
 		model: { provider: "mock", id: "mock-model" },
-		modelRegistry: { complete },
+		modelRegistry: { streamSimple },
 	} as unknown as ExtensionContext;
 
 	const startSession = async () => {
@@ -82,7 +84,7 @@ function createHarness(
 		editor,
 		statuses,
 		notifications,
-		complete,
+		streamSimple,
 		ctx,
 		startSession,
 	};
@@ -103,8 +105,8 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("", h.ctx);
 
-		expect(h.complete).toHaveBeenCalledTimes(1);
-		const [model, context, options] = h.complete.mock.calls[0]!;
+		expect(h.streamSimple).toHaveBeenCalledTimes(1);
+		const [model, context, options] = h.streamSimple.mock.calls[0]!;
 		expect(model).toBe(h.ctx.model);
 		expect(context.systemPrompt).toContain("prompt optimizer");
 		expect(context.systemPrompt).toContain("EXACT SAME LANGUAGE");
@@ -113,6 +115,7 @@ describe("prompt optimizer extension", () => {
 		expect(context.messages[0].content).toEqual([{ type: "text", text: "原来的草稿" }]);
 		expect(context.tools).toBeUndefined();
 		expect(options.cacheRetention).toBe("none");
+		expect(options.reasoning).toBe("minimal");
 		expect(options.signal).toBeInstanceOf(AbortSignal);
 
 		expect(h.editor.text).toBe("优化后的提示词");
@@ -134,7 +137,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("", h.ctx);
 
-		expect(h.complete).not.toHaveBeenCalled();
+		expect(h.streamSimple).not.toHaveBeenCalled();
 		expect(h.editor.text).toBe("   ");
 		expect(h.statuses).toEqual([]);
 		expect(h.notifications).toHaveLength(1);
@@ -148,7 +151,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("", h.ctx);
 
-		expect(h.complete).not.toHaveBeenCalled();
+		expect(h.streamSimple).not.toHaveBeenCalled();
 		expect(h.editor.text).toBe("draft");
 		expect(h.statuses).toEqual([]);
 		expect(h.notifications[0]!.type).toBe("warning");
@@ -295,7 +298,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("帮我看看这个报错", h.ctx);
 		expect(h.editor.text).toBe("优化结果");
-		expect(h.complete).toHaveBeenCalledTimes(1);
+		expect(h.streamSimple).toHaveBeenCalledTimes(1);
 
 		h.editor.text = "";
 		const before = h.notifications.length;
@@ -321,7 +324,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.shortcuts.get("ctrl+alt+o")!.handler(h.ctx);
 
-		expect(h.complete).not.toHaveBeenCalled();
+		expect(h.streamSimple).not.toHaveBeenCalled();
 		expect(h.notifications.at(-1)?.type).toBe("warning");
 	});
 
@@ -330,8 +333,8 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("  这段话很啰嗦  ", h.ctx);
 
-		expect(h.complete).toHaveBeenCalledTimes(1);
-		expect(h.complete.mock.calls[0]![1].messages[0].content).toEqual([
+		expect(h.streamSimple).toHaveBeenCalledTimes(1);
+		expect(h.streamSimple.mock.calls[0]![1].messages[0].content).toEqual([
 			{ type: "text", text: "这段话很啰嗦" },
 		]);
 		expect(h.editor.text).toBe("优化结果");
@@ -381,7 +384,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("", h.ctx);
 
-		const messageText = h.complete.mock.calls[0]![1].messages[0].content[0].text as string;
+		const messageText = h.streamSimple.mock.calls[0]![1].messages[0].content[0].text as string;
 		expect(messageText).toContain("<context>");
 		expect(messageText).toContain("cwd: /repo/demo");
 		expect(messageText).toContain("session: 修复登录");
@@ -399,7 +402,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("", h.ctx);
 
-		const messageText = h.complete.mock.calls[0]![1].messages[0].content[0].text as string;
+		const messageText = h.streamSimple.mock.calls[0]![1].messages[0].content[0].text as string;
 		expect(messageText).toBe("原始草稿");
 	});
 
@@ -410,7 +413,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.commands.get("optimize")!.handler("", h.ctx);
 
-		const messageText = h.complete.mock.calls[0]![1].messages[0].content[0].text as string;
+		const messageText = h.streamSimple.mock.calls[0]![1].messages[0].content[0].text as string;
 		expect(messageText).toBe("a".repeat(24_000));
 		expect(messageText).not.toContain("TAIL");
 	});

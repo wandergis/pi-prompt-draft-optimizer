@@ -7,6 +7,7 @@
 - `src/prompt.ts` 换成英文提示词优化器 system prompt：同语言输出，保留引用、提及、命令、代码、错误信息和符号名，不扩写简短问题，并列出可添加的具体结构类型。
 - 优化请求加入 `<context>` 上下文块（当前工作目录、session 名、最近几条 user/assistant 消息摘要）；system prompt 说明 context 只用于理解项目/意图，不进入输出。
 - 草稿超过 24000 字符时截断后再发送给模型。
+- 优化调用改用 `ctx.modelRegistry.streamSimple`，设置 `reasoning: "minimal"`、`cacheRetention: "none"` 和 45 秒超时信号。
 
 ### Added
 

@@ -11,7 +11,7 @@ A Pi extension that rewrites a prompt draft (either the editor content or the te
 - Drafts longer than 24000 characters are truncated before sending to the model.
 - Matches the original language and preserves `@[label](...)` references, `@file`/`@path`/`@agent`/`@skill` mentions, `/command` and its arguments, paths, URLs, code blocks, inline code, error messages, variable names, and symbol names.
 - Rewrites only the prompt itself, keeps one-sentence questions short, and adds structure (bullet points, numbered steps, expected output format, or clarifying constraints) only when it improves clarity.
-- Uses a 45-second timeout and `cacheRetention: "none"`.
+- Uses minimal reasoning (`streamSimple` with `reasoning: "minimal"`), `cacheRetention: "none"`, and a 45-second timeout.
 - Cleans the model output: trims whitespace, strips one outer markdown code fence wrapping the whole text, strips paired outer quotes (skipped when the original draft starts with a quote), and falls back to the original draft when nothing remains.
 - Post-validates that `@[...](...)` references, @ mentions, `/command` tokens, and code blocks from the draft survived; if anything is missing it warns and keeps the original draft.
 - Shows `优化中…` in the status bar while the request runs and clears it on success, failure, or timeout.
