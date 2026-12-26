@@ -2,7 +2,9 @@
 
 [English](README.en.md)
 
-Pi 扩展：把输入框里的提示词草稿（或 `/optimize` 后面的内容）用当前模型改写得更清晰，再把结果写回输入框。不会自动发送，内容仍由你检查后按回车发送。
+Pi 扩展 / Claude Code mod：把输入框里的提示词草稿（或 `/optimize` 后面的内容）用当前模型改写得更清晰，再把结果写回输入框。不会自动发送，内容仍由你检查后按回车发送。
+
+两个宿主共用 `src/` 里的 system prompt、上下文块、输出清理和保留内容校验逻辑。
 
 ## 做什么
 
@@ -85,21 +87,75 @@ PI_PROMPT_OPTIMIZER_SHORTCUT=ctrl+alt+p pi
 
 快捷键使用 Pi 的 KeyId 格式（例如 `ctrl+alt+p`、`shift+tab`、`f9`）。设为 `off` 时不注册快捷键，`/optimize` 和 `/revert` 仍然可用。配置非法时会显示警告并回退到默认快捷键 `Ctrl+Alt+O`。修改后重启 Pi 或运行 `/reload` 生效。
 
+## Claude Code mod
+
+仓库根目录同时是一个 Claude Code 插件（`.claude-plugin/plugin.json` + `hooks/hooks.json` + `hooks/register.ts`），用 Mods API 的 `$.prompt.read()` / `$.prompt.fill()` 原地改写输入框，体验和 Pi 扩展一致。需要 Claude Code v2.1.287 或更高版本（在 v2.1.358 上测试过）。
+
+临时加载一次（路径写绝对路径）：
+
+```bash
+claude --plugin-dir /absolute/path/to/pi-prompt-draft-optimizer
+```
+
+从 GitHub 安装（仓库根目录带 `.claude-plugin/marketplace.json`）：
+
+```bash
+claude plugin marketplace add wandergis/pi-prompt-draft-optimizer
+claude plugin install prompt-draft-optimizer@pi-prompt-draft-optimizer
+```
+
+或在 Claude Code 会话里用 `/plugin marketplace add wandergis/pi-prompt-draft-optimizer` 和 `/plugin install prompt-draft-optimizer@pi-prompt-draft-optimizer`。
+
+用法：
+
+```
+/optimize 帮我看看 @src/app.ts 刚才报的错是怎么回事，顺便跑下测试
+```
+
+- `/optimize <草稿>`：优化后面的内容并写回输入框（不发送）。
+- 在输入框写好草稿后按快捷键：`~/.claude/keybindings.json` 里把 `command:optimize` 绑到一个按键，例如：
+
+```json
+{
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+alt+o": "command:optimize"
+      }
+    }
+  ]
+}
+```
+
+- `/revert`：把上一次优化前的原文写回输入框。
+- 无输入框的场景（如 `claude -p "/optimize ..."`）会直接把优化结果作为命令输出打印出来。
+
+和 Pi 版的差异：
+
+- 模型调用走 `$.model.complete`，使用当前会话模型（`$.session.model()`），`effort: "low"`、不开启 thinking、`maxTokens: 8192`、45 秒超时；会话模型被拒绝时回退到 `haiku` 重试一次。
+- 上下文块来自 `$.session.cwd()` 和最近几条会话消息（不含 session 名）。
+- 没有 `pi.on("input")` 式的自动发送 hook 注册；快捷键依赖 Claude Code 的 `command:optimize` keybinding。
+
 ## 开发
 
 ```bash
 npm install
 npm run typecheck
-npm test
+npm test                 # vitest：test/*.spec.ts
+claude plugin test .     # Claude Code mod 测试：tests/*.test.ts
+claude plugin validate . # 校验 Claude Code 插件清单和 hooks 模块
 ```
 
 - `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert` 和 `Ctrl+Alt+O`。
+- `hooks/register.ts`：Claude Code mod 入口，注册 `/optimize`、`/revert` 并调用 `$.prompt.fill` 写回输入框。
+- `src/optimize.ts`：清理 + 校验 + 回退逻辑，供 Pi 和 Claude Code 两个适配器共用。
 - `src/prompt.ts`：优化器的 system prompt。
 - `src/clean.ts`：输出清理函数（剥围栏、剥引号）。
 - `src/context.ts`：草稿截断、会话上下文块构建。
 - `src/validate.ts`：保留内容（引用、提及、命令、代码块）提取与校验。
 - `src/shortcut.ts`：快捷键配置解析、校验和格式化。
-- `test/`：清理函数和扩展命令的单测。
+- `test/`：vitest 单测（`*.spec.ts`）；`tests/`：`claude plugin test` 跑的 Claude Code mod 测试（`*.test.ts`）。
 
 ---
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0] - 2026-12-26
+
+### Added
+
+- Claude Code mod 适配：仓库根目录新增 `.claude-plugin/plugin.json`、`hooks/hooks.json` 和 `hooks/register.ts`，通过 Mods API 的 `$.prompt.read()` / `$.prompt.fill()` 注册 `/optimize`、`/revert`，原地改写输入框而不发送；无输入框时（`claude -p`）打印优化结果。快捷键通过 `~/.claude/keybindings.json` 把 `command:optimize` 绑到按键。
+- 新增 `src/optimize.ts`（`finalizeOptimizedText`），统一清理、保留内容校验和回退逻辑，Pi 扩展和 Claude Code mod 共用。
+- 新增 `tests/claude-code-mod.test.ts`（`claude plugin test` 运行）和 `test/optimize.spec.ts`。
+
+### Changed
+
+- system prompt 的 "Pi environment note" 改为通用的 "Environment context note"。
+- vitest 测试文件由 `test/*.test.ts` 改名为 `test/*.spec.ts`，并新增 `vitest.config.ts` 只收集 `test/**/*.spec.ts`，避免和 `claude plugin test` 扫描的 `tests/*.test.ts` 冲突。
+
 ## [0.3.0] - 2026-12-22
 
 ### Changed

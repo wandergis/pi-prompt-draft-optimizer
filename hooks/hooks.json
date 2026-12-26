@@ -1,0 +1,4 @@
+{
+  "description": "Prompt draft optimizer mod hooks",
+  "modules": ["./register.ts"]
+}

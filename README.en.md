@@ -2,7 +2,9 @@
 
 [中文](README.md)
 
-A Pi extension that rewrites a prompt draft (either the editor content or the text after `/optimize`) with the current model and writes the result back to the editor. It never sends the message automatically; you review the result and press Enter yourself.
+A Pi extension and a Claude Code mod that rewrite a prompt draft (either the input content or the text after `/optimize`) with the current model and write the result back to the input box. Nothing is sent automatically; you review the result and press Enter yourself.
+
+Both hosts share the system prompt, context block, output cleanup, and preserved-token validation in `src/`.
 
 ## What it does
 
@@ -85,21 +87,75 @@ PI_PROMPT_OPTIMIZER_SHORTCUT=ctrl+alt+p pi
 
 The shortcut uses Pi's KeyId format (for example `ctrl+alt+p`, `shift+tab`, `f9`). Set it to `off` to skip shortcut registration; `/optimize` and `/revert` keep working. Invalid values show a warning and fall back to `Ctrl+Alt+O`. Restart Pi or run `/reload` after changing the setting.
 
+## Claude Code mod
+
+The repository root is also a Claude Code plugin (`.claude-plugin/plugin.json` + `hooks/hooks.json` + `hooks/register.ts`). It uses the Mods API (`$.prompt.read()` / `$.prompt.fill()`) to rewrite the input box in place, giving the same experience as the Pi extension. Requires Claude Code v2.1.287 or later (tested on v2.1.358).
+
+Load it for one session (use an absolute path):
+
+```bash
+claude --plugin-dir /absolute/path/to/pi-prompt-draft-optimizer
+```
+
+Install from GitHub (the repo root ships `.claude-plugin/marketplace.json`):
+
+```bash
+claude plugin marketplace add wandergis/pi-prompt-draft-optimizer
+claude plugin install prompt-draft-optimizer@pi-prompt-draft-optimizer
+```
+
+Or inside a Claude Code session: `/plugin marketplace add wandergis/pi-prompt-draft-optimizer` and `/plugin install prompt-draft-optimizer@pi-prompt-draft-optimizer`.
+
+Usage:
+
+```
+/optimize check the error in @src/app.ts and run the tests
+```
+
+- `/optimize <draft>`: optimizes the text after the command and writes it back to the input box without sending.
+- Optimize a draft already in the input box from a key: bind `command:optimize` in `~/.claude/keybindings.json`, for example:
+
+```json
+{
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+alt+o": "command:optimize"
+      }
+    }
+  ]
+}
+```
+
+- `/revert`: writes the text from before the last optimization back to the input box.
+- Where there is no input box (such as `claude -p "/optimize ..."`), the optimized prompt is printed as the command output.
+
+Differences from the Pi version:
+
+- Uses `$.model.complete` with the current session model (`$.session.model()`), `effort: "low"`, thinking off, `maxTokens: 8192`, and a 45-second timeout; if the session model is refused it retries once with `haiku`.
+- The context block comes from `$.session.cwd()` and recent session messages (no session name).
+- The shortcut relies on Claude Code's `command:optimize` keybinding.
+
 ## Development
 
 ```bash
 npm install
 npm run typecheck
-npm test
+npm test                 # vitest: test/*.spec.ts
+claude plugin test .     # Claude Code mod tests: tests/*.test.ts
+claude plugin validate . # validate the Claude Code plugin manifest and hooks module
 ```
 
 - `extensions/prompt-optimizer/index.ts`: extension entry point; registers `/optimize`, `/revert`, and `Ctrl+Alt+O`.
+- `hooks/register.ts`: Claude Code mod entry; registers `/optimize` and `/revert` and writes back with `$.prompt.fill`.
+- `src/optimize.ts`: cleanup + validation + fallback shared by the Pi and Claude Code adapters.
 - `src/prompt.ts`: system prompt for the optimizer.
 - `src/clean.ts`: output cleanup helpers (fences and quotes).
 - `src/context.ts`: draft truncation and session context block builder.
 - `src/validate.ts`: preserved-content extraction and validation (references, mentions, commands, code blocks).
 - `src/shortcut.ts`: shortcut config parsing, validation, and formatting.
-- `test/`: unit tests for cleanup and extension commands.
+- `test/`: vitest unit tests (`*.spec.ts`); `tests/`: Claude Code mod tests run by `claude plugin test` (`*.test.ts`).
 
 ---
 

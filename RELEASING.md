@@ -18,7 +18,7 @@
 
 ## 发布新版本
 
-先更新 `package.json` 的 `version` 和 `CHANGELOG.md`，提交后创建同名 tag 并推送：
+先更新 `package.json`、`.claude-plugin/plugin.json` 的 `version` 和 `CHANGELOG.md`，提交后创建同名 tag 并推送：
 
 ```bash
 version=$(node -p 'require("./package.json").version')

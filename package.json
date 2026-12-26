@@ -1,6 +1,6 @@
 {
   "name": "pi-prompt-draft-optimizer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Pi extension that rewrites the prompt draft in the input editor with the current model, without sending it.",
   "keywords": [
     "pi-package",
@@ -28,7 +28,10 @@
     ]
   },
   "files": [
+    ".claude-plugin",
+    "!.claude-plugin/types",
     "extensions",
+    "hooks",
     "src",
     "!src/**/*.test.ts",
     "README.md",
@@ -37,6 +40,8 @@
   ],
   "scripts": {
     "test": "vitest run",
+    "test:claude": "claude plugin test .",
+    "validate:claude": "claude plugin validate .",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {

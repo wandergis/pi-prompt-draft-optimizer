@@ -1,0 +1,15 @@
+{
+  "name": "prompt-draft-optimizer",
+  "version": "0.4.0",
+  "description": "Rewrites the prompt draft in the input box with the current model, without sending it.",
+  "author": {
+    "name": "wandergis"
+  },
+  "license": "MIT",
+  "keywords": [
+    "prompt",
+    "optimizer",
+    "claude-code",
+    "mod"
+  ]
+}

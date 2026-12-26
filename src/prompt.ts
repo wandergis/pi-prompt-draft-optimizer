@@ -12,5 +12,5 @@ Rules:
 - Add structure (bullet points, numbered steps, expected output format, or clarifying constraints) only when it genuinely improves clarity.
 - Output ONLY the optimized prompt text — no preamble ("Sure, here is..."), no meta-commentary, no wrapping quotes, and no outer markdown code fence unless the original prompt itself starts with one.
 
-Pi environment note:
+Environment context note:
 - The user message may begin with a <context>...</context> block containing the current working directory, session name, and brief recent conversation excerpts. Use this context only to understand the project and the user's intent. Never copy context into the output; output only the optimized prompt text for the draft that follows the context block.`;

@@ -1,0 +1,14 @@
+{
+  "name": "pi-prompt-draft-optimizer",
+  "owner": {
+    "name": "wandergis"
+  },
+  "description": "Prompt draft optimization tools for Claude Code.",
+  "plugins": [
+    {
+      "name": "prompt-draft-optimizer",
+      "source": "./",
+      "description": "Rewrite the prompt draft in the input box with the current model, without sending it."
+    }
+  ]
+}

@@ -24,7 +24,7 @@ describe("OPTIMIZER_SYSTEM_PROMPT", () => {
 		expect(OPTIMIZER_SYSTEM_PROMPT.toLowerCase()).not.toContain("tone");
 	});
 
-	it("explains that the Pi context block is not part of the output", () => {
+	it("explains that the context block is not part of the output", () => {
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("<context>...</context>");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("Never copy context into the output");
 	});

@@ -1,11 +1,11 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-import { cleanOptimizedText } from "../../src/clean.js";
 import {
 	buildOptimizerUserMessage,
 	extractRecentMessagesFromBranch,
 	truncateDraft,
 } from "../../src/context.js";
+import { finalizeOptimizedText } from "../../src/optimize.js";
 import { OPTIMIZER_SYSTEM_PROMPT } from "../../src/prompt.js";
 import {
 	formatShortcutLabel,
@@ -15,7 +15,7 @@ import {
 	SHORTCUT_ENV,
 	SHORTCUT_FLAG,
 } from "../../src/shortcut.js";
-import { findMissingPreservedTokens, formatMissingTokens } from "../../src/validate.js";
+import { formatMissingTokens } from "../../src/validate.js";
 
 const TIMEOUT_MS = 45_000;
 const STATUS_KEY = "prompt-optimizer";
@@ -84,8 +84,9 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 				.filter((block): block is { type: "text"; text: string } => block.type === "text")
 				.map((block) => block.text)
 				.join("\n");
-			const result = cleanOptimizedText(rawText, draft);
-			const missingTokens = findMissingPreservedTokens(modelDraft, result);
+			const finalized = finalizeOptimizedText(rawText, draft, modelDraft);
+			const result = finalized.text;
+			const missingTokens = finalized.missingTokens;
 
 			lastOriginal = draft;
 			if (missingTokens.length > 0) {
@@ -99,7 +100,7 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 
 			ctx.ui.setEditorText(result);
 
-			if (!rawText.trim()) {
+			if (finalized.isEmpty) {
 				ctx.ui.notify("模型没有返回内容，已保留原文。", "warning");
 			} else if (result === draft) {
 				ctx.ui.notify("优化完成，内容未变；/revert 可还原原文。", "info");
