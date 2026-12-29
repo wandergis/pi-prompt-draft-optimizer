@@ -15,10 +15,27 @@ import {
 	SHORTCUT_ENV,
 	SHORTCUT_FLAG,
 } from "../../src/shortcut.js";
+import {
+	buildSuggestPrompt,
+	extractLastTurn,
+	parseReplies,
+	resolveSuggestionsEnabled,
+	SUGGEST_SYSTEM,
+	SUGGEST_TIMEOUT_MS,
+	SUGGESTIONS_ENV,
+	SuggestionCache,
+	suggestCacheKey,
+} from "../../src/suggest.js";
 import { formatMissingTokens } from "../../src/validate.js";
 
 const TIMEOUT_MS = 45_000;
 const STATUS_KEY = "prompt-optimizer";
+const SUGGEST_WIDGET_KEY = "prompt-suggestions";
+const SUGGEST_SHORTCUTS: ReadonlyArray<{ key: string; index: number }> = [
+	{ key: "alt+1", index: 0 },
+	{ key: "alt+2", index: 1 },
+	{ key: "alt+3", index: 2 },
+];
 
 type ShortcutKey = Parameters<ExtensionAPI["registerShortcut"]>[0];
 
@@ -34,6 +51,118 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 	let optimizing = false;
 	let activeShortcut: string | undefined;
 	let shortcutResolved = false;
+	let currentSuggestions: string[] = [];
+	let suggestionEpoch = 0;
+	let suggestionWidgetVisible = false;
+	const suggestionCache = new SuggestionCache();
+
+	function hideSuggestionWidget(ctx: ExtensionContext): void {
+		if (!suggestionWidgetVisible) return;
+		suggestionWidgetVisible = false;
+		try {
+			ctx.ui.setWidget(SUGGEST_WIDGET_KEY, undefined);
+		} catch {
+			// Widget cleanup is best effort.
+		}
+	}
+
+	function clearSuggestions(ctx: ExtensionContext): void {
+		suggestionEpoch++;
+		currentSuggestions = [];
+		hideSuggestionWidget(ctx);
+	}
+
+	function isSuggestionsEnabled(): boolean {
+		let settings: unknown;
+		try {
+			settings = pi.getSettings();
+		} catch {
+			settings = undefined;
+		}
+		return resolveSuggestionsEnabled({ env: process.env[SUGGESTIONS_ENV], settings });
+	}
+
+	function showSuggestions(replies: readonly string[], ctx: ExtensionContext): void {
+		if (replies.length === 0) return;
+		currentSuggestions = [...replies];
+		suggestionWidgetVisible = true;
+		const lines = ["建议回复：", ...replies.map((reply, index) => `${index + 1}) ${reply}`)];
+		ctx.ui.setWidget(SUGGEST_WIDGET_KEY, lines, { placement: "belowEditor" });
+	}
+
+	function acceptSuggestion(index: number, ctx: ExtensionContext): void {
+		const reply = currentSuggestions[index];
+		if (reply === undefined) return;
+		ctx.ui.setEditorText(reply);
+		suggestionEpoch++;
+		currentSuggestions = [];
+		hideSuggestionWidget(ctx);
+	}
+
+	async function generateSuggestions(ctx: ExtensionContext): Promise<void> {
+		if (!isSuggestionsEnabled()) return;
+		const model = ctx.model;
+		if (!model) return;
+
+		const branch = ctx.sessionManager?.getBranch?.() ?? [];
+		const turn = extractLastTurn(branch);
+		if (!turn) return;
+
+		const epoch = ++suggestionEpoch;
+		currentSuggestions = [];
+		hideSuggestionWidget(ctx);
+
+		const key = suggestCacheKey(turn.ask, turn.reply);
+		const replies = await suggestionCache.getOrLoad(key, async () => {
+			const prompt = buildSuggestPrompt(turn.ask, turn.reply);
+			const signal = AbortSignal.timeout(SUGGEST_TIMEOUT_MS);
+			const stream = ctx.modelRegistry.streamSimple(
+				model,
+				{
+					systemPrompt: SUGGEST_SYSTEM,
+					messages: [
+						{
+							role: "user",
+							content: [{ type: "text", text: prompt }],
+							timestamp: Date.now(),
+						},
+					],
+				},
+				{ signal, reasoning: "minimal", cacheRetention: "none" },
+			);
+			const response = await stream.result();
+			if (signal.aborted) {
+				throw new Error("suggestion request timed out");
+			}
+			if (response.stopReason === "error") {
+				throw new Error(response.errorMessage || "model request failed");
+			}
+			if (response.stopReason === "aborted") {
+				throw new Error("suggestion request aborted");
+			}
+			const rawText = (response.content ?? [])
+				.filter((block): block is { type: "text"; text: string } => block.type === "text")
+				.map((block) => block.text)
+				.join("\n");
+			return parseReplies(rawText);
+		});
+
+		if (replies === undefined) return;
+		if (epoch !== suggestionEpoch) return;
+		if (ctx.hasUI === false) return;
+		showSuggestions(replies, ctx);
+	}
+
+	function registerSuggestionShortcuts(): void {
+		for (const { key, index } of SUGGEST_SHORTCUTS) {
+			pi.registerShortcut(key as ShortcutKey, {
+				description: `把第 ${index + 1} 条建议回复填入输入框`,
+				handler: (shortcutCtx) => {
+					acceptSuggestion(index, shortcutCtx);
+				},
+			});
+		}
+	}
 
 	async function optimizeDraft(draft: string, ctx: ExtensionContext): Promise<void> {
 		const model = ctx.model;
@@ -175,9 +304,27 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 	// bound, so resolve the shortcut on session_start before the UI reads
 	// registered shortcuts. Pi clears the editor before an extension command
 	// runs, so the shortcut is how a draft still in the input box is optimized.
+	pi.on("agent_start", (_event, ctx) => {
+		clearSuggestions(ctx);
+	});
+
+	pi.on("input", (_event, ctx) => {
+		clearSuggestions(ctx);
+	});
+
+	pi.on("agent_settled", (event, ctx) => {
+		if (event.aborted) return;
+		if (ctx.hasUI === false) return;
+		void generateSuggestions(ctx).catch((error: unknown) => {
+			const message = error instanceof Error ? error.message : String(error);
+			console.warn(`[prompt-optimizer] suggestion request failed: ${message}`);
+		});
+	});
+
 	pi.on("session_start", (_event, ctx) => {
 		if (shortcutResolved) return;
 		shortcutResolved = true;
+		registerSuggestionShortcuts();
 
 		let settings: unknown;
 		try {
