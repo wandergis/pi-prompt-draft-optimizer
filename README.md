@@ -87,6 +87,26 @@ PI_PROMPT_OPTIMIZER_SHORTCUT=ctrl+alt+p pi
 
 快捷键使用 Pi 的 KeyId 格式（例如 `ctrl+alt+p`、`shift+tab`、`f9`）。设为 `off` 时不注册快捷键，`/optimize` 和 `/revert` 仍然可用。配置非法时会显示警告并回退到默认快捷键 `Ctrl+Alt+O`。修改后重启 Pi 或运行 `/reload` 生效。
 
+## 自动建议回复（Pi 扩展）
+
+每轮 agent 结束后（`agent_settled`，已经过自动重试和 compaction），Pi 扩展会调用当前模型生成 0 到 3 条你可能接下来要发的短回复，显示在输入框下方的 `建议回复：` widget 里，格式是 `1) ...`、`2) ...`、`3) ...`。模型返回空、本轮被中止、没有 UI（print/JSON 模式）、最后一条消息来自用户，或者请求失败/超过 20 秒时，不显示 widget。
+
+- 按 `Alt+1`、`Alt+2`、`Alt+3` 把对应建议填入输入框，不会自动发送；填入后 widget 清除。
+- 自己发送新消息或开始新的 run 时，旧建议会清除。
+- 关闭方法：在 `~/.pi/agent/settings.json` 里把 `promptOptimizer.suggestions` 设为 `false`：
+
+```json
+{
+  "promptOptimizer": {
+    "suggestions": false
+  }
+}
+```
+
+或者设置环境变量 `PI_PROMPT_OPTIMIZER_SUGGESTIONS=off`。默认开启。修改后重启 Pi 或运行 `/reload` 生效。
+
+这个功能只在 Pi 扩展里，Claude Code mod 没有。
+
 ## Claude Code mod
 
 仓库根目录同时是一个 Claude Code 插件（`.claude-plugin/plugin.json` + `hooks/hooks.json` + `hooks/register.ts`），用 Mods API 的 `$.prompt.read()` / `$.prompt.fill()` 原地改写输入框，体验和 Pi 扩展一致。需要 Claude Code v2.1.287 或更高版本（在 v2.1.358 上测试过）。
@@ -147,7 +167,7 @@ claude plugin test .     # Claude Code mod 测试：tests/*.test.ts
 claude plugin validate . # 校验 Claude Code 插件清单和 hooks 模块
 ```
 
-- `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert` 和 `Ctrl+Alt+O`。
+- `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert`、`Ctrl+Alt+O`，以及建议回复 widget 和快捷键。
 - `hooks/register.ts`：Claude Code mod 入口，注册 `/optimize`、`/revert` 并调用 `$.prompt.fill` 写回输入框。
 - `src/optimize.ts`：清理 + 校验 + 回退逻辑，供 Pi 和 Claude Code 两个适配器共用。
 - `src/prompt.ts`：优化器的 system prompt。
@@ -155,6 +175,7 @@ claude plugin validate . # 校验 Claude Code 插件清单和 hooks 模块
 - `src/context.ts`：草稿截断、会话上下文块构建。
 - `src/validate.ts`：保留内容（引用、提及、命令、代码块）提取与校验。
 - `src/shortcut.ts`：快捷键配置解析、校验和格式化。
+- `src/suggest.ts`：建议回复的 system prompt、提示词拼接、输出解析与清洗、缓存和开关读取。
 - `test/`：vitest 单测（`*.spec.ts`）；`tests/`：`claude plugin test` 跑的 Claude Code mod 测试（`*.test.ts`）。
 
 ---

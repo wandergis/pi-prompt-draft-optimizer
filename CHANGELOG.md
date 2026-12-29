@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0] - 2026-12-29
+
+### Added
+
+- Pi 扩展新增自动建议回复：每轮 agent 结束（`agent_settled`）后调用当前模型生成 0 到 3 条用户可能发送的短回复，显示在输入框下方的「建议回复：」widget 里。
+- 按 `Alt+1` / `Alt+2` / `Alt+3` 把对应建议填入输入框（不自动发送），接受后清除 widget；用户输入或新 run 开始时也会清除。
+- 可通过 `settings.json` 的 `promptOptimizer.suggestions: false` 或环境变量 `PI_PROMPT_OPTIMIZER_SUGGESTIONS=off` 关闭，默认开启。
+- 新增 `src/suggest.ts`（提示词、输出解析与清洗、LRU 缓存和请求去重、开关读取）、`test/suggest.spec.ts`，以及 `test/extension.spec.ts` 中的接线测试。
+
+### Changed
+
+- 扩展在 `session_start` 时额外注册 `alt+1`、`alt+2`、`alt+3` 三个快捷键。
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
