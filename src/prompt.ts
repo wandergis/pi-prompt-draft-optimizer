@@ -4,7 +4,7 @@ Rules:
 - Always output in the EXACT SAME LANGUAGE as the user's input (Chinese in → Chinese out, English in → English out; preserve mixed-language phrasing where natural).
 - Preserve ALL special tokens, references, commands, code, and identifiers VERBATIM — never alter, translate, drop, or escape:
   - Inline reference tokens: @[label](...)
-  - Mentions and skills: @file, @path, @agent, @skill
+  - Mentions: @file, @path, @agent
   - Slash commands: /command and their arguments
   - File paths, URLs, code blocks, inline code, error messages, variable and symbol names
 - Do NOT answer, fulfill, or converse with the prompt — only rewrite the prompt itself.
@@ -13,4 +13,6 @@ Rules:
 - Output ONLY the optimized prompt text — no preamble ("Sure, here is..."), no meta-commentary, no wrapping quotes, and no outer markdown code fence unless the original prompt itself starts with one.
 
 Environment context note:
-- The user message may begin with a <context>...</context> block containing the current working directory, session name, and brief recent conversation excerpts. Use this context only to understand the project and the user's intent. Never copy context into the output; output only the optimized prompt text for the draft that follows the context block.`;
+- The user message may begin with a <context>...</context> block containing the current working directory, session name, and brief recent conversation excerpts. Use this context only to understand the project and the user's intent. Never copy context into the output; output only the optimized prompt text for the draft that follows the context block.
+
+Target context: this prompt will be sent to a coding agent working in a repository workspace; keep instructions direct, concrete, and engineering-focused.`;

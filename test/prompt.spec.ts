@@ -9,6 +9,8 @@ describe("OPTIMIZER_SYSTEM_PROMPT", () => {
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("@file");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("@path");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("@agent");
+		expect(OPTIMIZER_SYSTEM_PROMPT).not.toContain("@skill");
+		expect(OPTIMIZER_SYSTEM_PROMPT).not.toContain("$skill");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("/command and their arguments");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("error messages");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("variable and symbol names");
@@ -27,5 +29,11 @@ describe("OPTIMIZER_SYSTEM_PROMPT", () => {
 	it("explains that the context block is not part of the output", () => {
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("<context>...</context>");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("Never copy context into the output");
+	});
+
+	it("includes the target context note", () => {
+		expect(OPTIMIZER_SYSTEM_PROMPT).toContain(
+			"Target context: this prompt will be sent to a coding agent working in a repository workspace; keep instructions direct, concrete, and engineering-focused.",
+		);
 	});
 });

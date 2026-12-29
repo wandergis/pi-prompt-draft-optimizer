@@ -8,6 +8,7 @@
 - 按 `Alt+1` / `Alt+2` / `Alt+3` 把对应建议填入输入框（不自动发送），接受后清除 widget；用户输入或新 run 开始时也会清除。
 - 可通过 `settings.json` 的 `promptOptimizer.suggestions: false` 或环境变量 `PI_PROMPT_OPTIMIZER_SUGGESTIONS=off` 关闭，默认开启。
 - 新增 `src/suggest.ts`（提示词、输出解析与清洗、LRU 缓存和请求去重、开关读取）、`test/suggest.spec.ts`，以及 `test/extension.spec.ts` 中的接线测试。
+- 优化器 system prompt 按 Pi 语法调整：保留清单删掉不存在的 `@skill`（Pi 的技能命令 `/skill:name` 由 `/command` 覆盖），并补充目标环境说明，要求面向仓库工作区的 coding agent 给出直接、具体、偏工程的指令。
 
 ### Changed
 
