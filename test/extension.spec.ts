@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import promptOptimizerExtension from "../extensions/prompt-optimizer/index.js";
 import { SHORTCUT_ENV, SHORTCUT_FLAG } from "../src/shortcut.js";
+import { SUGGEST_SYSTEM, SUGGESTIONS_ENV } from "../src/suggest.js";
 
 type CommandHandler = (args: string, ctx: ExtensionContext) => Promise<void>;
 type ShortcutHandler = (ctx: ExtensionContext) => Promise<void> | void;
@@ -15,6 +16,7 @@ function stopResponse(text: string) {
 type HarnessOptions = {
 	flag?: unknown;
 	settings?: unknown;
+	branch?: unknown[];
 };
 
 function createHarness(
@@ -50,6 +52,7 @@ function createHarness(
 	const editor = { text: "" };
 	const statuses: Array<{ key: string; text: string | undefined }> = [];
 	const notifications: Array<{ message: string; type: string | undefined }> = [];
+	const widgets: Array<{ key: string; content: string[] | undefined; options?: unknown }> = [];
 	const ui = {
 		getEditorText: () => editor.text,
 		setEditorText: (text: string) => {
@@ -57,6 +60,9 @@ function createHarness(
 		},
 		setStatus: (key: string, text: string | undefined) => {
 			statuses.push({ key, text });
+		},
+		setWidget: (key: string, content: string[] | undefined, widgetOptions?: unknown) => {
+			widgets.push({ key, content, options: widgetOptions });
 		},
 		notify: (message: string, type?: string) => {
 			notifications.push({ message, type });
@@ -67,14 +73,22 @@ function createHarness(
 	}));
 	const ctx = {
 		ui,
+		hasUI: true,
 		model: { provider: "mock", id: "mock-model" },
 		modelRegistry: { streamSimple },
+		sessionManager: {
+			getBranch: () => options.branch ?? [],
+		},
 	} as unknown as ExtensionContext;
 
-	const startSession = async () => {
-		for (const handler of eventHandlers.get("session_start") ?? []) {
-			await handler({ type: "session_start", reason: "startup" }, ctx);
+	const emit = async (event: string, payload: Record<string, unknown> = {}) => {
+		for (const handler of eventHandlers.get(event) ?? []) {
+			await handler({ type: event, ...payload }, ctx);
 		}
+	};
+
+	const startSession = async () => {
+		await emit("session_start", { reason: "startup" });
 	};
 
 	return {
@@ -84,8 +98,10 @@ function createHarness(
 		editor,
 		statuses,
 		notifications,
+		widgets,
 		streamSimple,
 		ctx,
+		emit,
 		startSession,
 	};
 }
@@ -93,6 +109,7 @@ function createHarness(
 describe("prompt optimizer extension", () => {
 	beforeEach(() => {
 		vi.stubEnv(SHORTCUT_ENV, "");
+		vi.stubEnv(SUGGESTIONS_ENV, "");
 	});
 
 	afterEach(() => {
@@ -209,7 +226,7 @@ describe("prompt optimizer extension", () => {
 		expect(h.shortcuts.size).toBe(0);
 		await h.startSession();
 
-		expect([...h.shortcuts.keys()]).toEqual(["ctrl+alt+o"]);
+		expect([...h.shortcuts.keys()]).toEqual(["alt+1", "alt+2", "alt+3", "ctrl+alt+o"]);
 		expect(h.notifications).toHaveLength(0);
 	});
 
@@ -247,7 +264,7 @@ describe("prompt optimizer extension", () => {
 
 		await h.startSession();
 
-		expect([...h.shortcuts.keys()]).toEqual(["ctrl+shift+u"]);
+		expect([...h.shortcuts.keys()]).toContain("ctrl+shift+u");
 		expect(h.notifications).toHaveLength(0);
 	});
 
@@ -260,7 +277,8 @@ describe("prompt optimizer extension", () => {
 
 		await h.startSession();
 
-		expect([...h.shortcuts.keys()]).toEqual(["alt+enter"]);
+		expect([...h.shortcuts.keys()]).toContain("alt+enter");
+		expect(h.shortcuts.has("ctrl+alt+o")).toBe(false);
 	});
 
 	it("prefers env over settings", async () => {
@@ -271,7 +289,8 @@ describe("prompt optimizer extension", () => {
 
 		await h.startSession();
 
-		expect([...h.shortcuts.keys()]).toEqual(["ctrl+alt+p"]);
+		expect([...h.shortcuts.keys()]).toContain("ctrl+alt+p");
+		expect(h.shortcuts.has("ctrl+alt+o")).toBe(false);
 	});
 
 	it("notifies and falls back to the default shortcut on an invalid value", async () => {
@@ -280,7 +299,7 @@ describe("prompt optimizer extension", () => {
 
 		await expect(h.startSession()).resolves.toBeUndefined();
 
-		expect([...h.shortcuts.keys()]).toEqual(["ctrl+alt+o"]);
+		expect([...h.shortcuts.keys()]).toContain("ctrl+alt+o");
 		expect(h.notifications).toHaveLength(1);
 		expect(h.notifications[0]!.type).toBe("warning");
 		expect(h.notifications[0]!.message).toContain("无效");
@@ -293,7 +312,8 @@ describe("prompt optimizer extension", () => {
 
 		await h.startSession();
 
-		expect(h.shortcuts.size).toBe(0);
+		expect(h.shortcuts.has("ctrl+alt+o")).toBe(false);
+		expect([...h.shortcuts.keys()]).toEqual(["alt+1", "alt+2", "alt+3"]);
 		expect(h.notifications).toHaveLength(0);
 
 		await h.commands.get("optimize")!.handler("帮我看看这个报错", h.ctx);
@@ -444,4 +464,154 @@ describe("prompt optimizer extension", () => {
 		expect(h.notifications.at(-1)?.type).toBe("info");
 		expect(h.notifications.at(-1)?.message).toContain("已写回输入框");
 	});
+	describe("auto reply suggestions", () => {
+		const assistantText = "已经修好，要提交吗？";
+		const branch = [
+			{ type: "message", message: { role: "user", content: "帮我修一下登录" } },
+			{
+				type: "message",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "thinking", thinking: "检查认证逻辑" },
+						{ type: "text", text: assistantText },
+					],
+				},
+			},
+		];
+
+		it("calls the model on agent_settled and shows the widget", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧","先跑测试"]}'), { branch });
+			await h.startSession();
+
+			await h.emit("agent_settled", { aborted: false });
+
+			await vi.waitFor(() => {
+				expect(h.widgets.some((widget) => widget.key === "prompt-suggestions" && widget.content)).toBe(true);
+			});
+			expect(h.streamSimple).toHaveBeenCalledTimes(1);
+			const [model, context, requestOptions] = h.streamSimple.mock.calls[0]!;
+			expect(model).toBe(h.ctx.model);
+			expect(context.systemPrompt).toBe(SUGGEST_SYSTEM);
+			expect(context.messages).toHaveLength(1);
+			expect(context.messages[0].role).toBe("user");
+			const promptText = context.messages[0].content[0].text as string;
+			expect(promptText).toContain("The user's last message:");
+			expect(promptText).toContain("帮我修一下登录");
+			expect(promptText).toContain("The agent's last message:");
+			expect(promptText).toContain(assistantText);
+			expect(promptText).not.toContain("检查认证逻辑");
+			expect(requestOptions.reasoning).toBe("minimal");
+			expect(requestOptions.cacheRetention).toBe("none");
+			expect(requestOptions.signal).toBeInstanceOf(AbortSignal);
+
+			const shown = h.widgets.find((widget) => widget.content) ?? h.widgets.at(-1)!;
+			expect(shown.content).toEqual(["建议回复：", "1) 提交吧", "2) 先跑测试"]);
+			expect(shown.options).toEqual({ placement: "belowEditor" });
+			expect(h.notifications).toHaveLength(0);
+		});
+
+		it("skips aborted runs", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧"]}'), { branch });
+
+			await h.emit("agent_settled", { aborted: true });
+			await Promise.resolve();
+
+			expect(h.streamSimple).not.toHaveBeenCalled();
+			expect(h.widgets).toHaveLength(0);
+		});
+
+		it("skips when there is no UI", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧"]}'), { branch });
+			(h.ctx as unknown as { hasUI: boolean }).hasUI = false;
+
+			await h.emit("agent_settled", { aborted: false });
+			await Promise.resolve();
+
+			expect(h.streamSimple).not.toHaveBeenCalled();
+			expect(h.widgets).toHaveLength(0);
+		});
+
+		it("does nothing when suggestions are disabled in settings", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧"]}'), {
+				branch,
+				settings: { promptOptimizer: { suggestions: false } },
+			});
+
+			await h.emit("agent_settled", { aborted: false });
+			await Promise.resolve();
+
+			expect(h.streamSimple).not.toHaveBeenCalled();
+			expect(h.widgets).toHaveLength(0);
+		});
+
+		it("does nothing when the branch ends with a user message", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧"]}'), {
+				branch: [
+					{ type: "message", message: { role: "user", content: "修一下" } },
+					{ type: "message", message: { role: "assistant", content: [{ type: "text", text: assistantText }] } },
+					{ type: "message", message: { role: "user", content: "算了，先别提交" } },
+				],
+			});
+
+			await h.emit("agent_settled", { aborted: false });
+			await Promise.resolve();
+
+			expect(h.streamSimple).not.toHaveBeenCalled();
+			expect(h.widgets).toHaveLength(0);
+		});
+
+		it("fills the editor with the chosen suggestion and clears the widget", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧","先跑测试"]}'), { branch });
+			await h.startSession();
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(h.widgets.some((widget) => widget.content)).toBe(true);
+			});
+
+			expect(h.shortcuts.has("alt+1")).toBe(true);
+			await h.shortcuts.get("alt+1")!.handler(h.ctx);
+
+			expect(h.editor.text).toBe("提交吧");
+			expect(h.widgets.at(-1)).toMatchObject({ key: "prompt-suggestions", content: undefined });
+
+			await h.shortcuts.get("alt+3")!.handler(h.ctx);
+			expect(h.editor.text).toBe("提交吧");
+		});
+
+		it("clears suggestions on input and agent_start", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧"]}'), { branch });
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(h.widgets.some((widget) => widget.content)).toBe(true);
+			});
+
+			await h.emit("input", { text: "新消息", source: "interactive" });
+			expect(h.widgets.at(-1)).toMatchObject({ key: "prompt-suggestions", content: undefined });
+
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(h.widgets.at(-1)?.content).toBeDefined();
+			});
+			await h.emit("agent_start", {});
+			expect(h.widgets.at(-1)).toMatchObject({ key: "prompt-suggestions", content: undefined });
+		});
+
+		it("stays silent when the suggestion request fails", async () => {
+			const h = createHarness(async () => ({ stopReason: "error", errorMessage: "boom", content: [] }), {
+				branch,
+			});
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(warn).toHaveBeenCalled();
+			});
+
+			expect(h.widgets.some((widget) => widget.content)).toBe(false);
+			expect(h.notifications).toHaveLength(0);
+			warn.mockRestore();
+		});
+	});
+
 });
