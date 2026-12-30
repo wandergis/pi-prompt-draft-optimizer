@@ -13,6 +13,7 @@ type LineWithOffset = {
 const REFERENCE_LINK_PATTERN = /@\[[^\]\r\n]*\]\([^)\r\n]*\)/g;
 const MENTION_PATTERN = /(?<![\w@])@[A-Za-z0-9_][A-Za-z0-9_./-]*/g;
 const COMMAND_PATTERN = /(?<![\w/])\/[A-Za-z][A-Za-z0-9_:-]*/g;
+const PLACEHOLDER_PATTERN = /\[(?:Image #\d+|paste #\d+ [^\]\r\n]+)\]/g;
 
 function getLinesWithOffsets(text: string): LineWithOffset[] {
 	const lines: LineWithOffset[] = [];
@@ -83,7 +84,8 @@ function maskRanges(text: string, ranges: readonly CodeBlockRange[]): string {
 
 /**
  * Extracts tokens from the draft that must survive optimization verbatim:
- * inline reference links, @ mentions, slash commands, and fenced code blocks.
+ * inline reference links, @ mentions, slash commands, attachment/paste
+ * placeholders, and fenced code blocks.
  */
 export function extractPreservedTokens(draft: string): string[] {
 	const found: Array<{ index: number; token: string }> = [];
@@ -101,6 +103,9 @@ export function extractPreservedTokens(draft: string): string[] {
 		found.push({ index: match.index ?? 0, token: match[0].replace(/[.,;:!?]+$/, "") });
 	}
 	for (const match of textWithoutCodeBlocks.matchAll(COMMAND_PATTERN)) {
+		found.push({ index: match.index ?? 0, token: match[0] });
+	}
+	for (const match of textWithoutCodeBlocks.matchAll(PLACEHOLDER_PATTERN)) {
 		found.push({ index: match.index ?? 0, token: match[0] });
 	}
 

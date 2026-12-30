@@ -5,6 +5,7 @@ Rules:
 - Preserve ALL special tokens, references, commands, code, and identifiers VERBATIM — never alter, translate, drop, or escape:
   - Inline reference tokens: @[label](...)
   - Mentions: @file, @path, @agent
+  - Attachment and paste placeholders: [Image #N] (e.g. [Image #02]) and [paste #N ...] (e.g. [paste #1 +123 lines], [paste #1 1234 chars])
   - Slash commands: /command and their arguments
   - File paths, URLs, code blocks, inline code, error messages, variable and symbol names
 - Do NOT answer, fulfill, or converse with the prompt — only rewrite the prompt itself.
