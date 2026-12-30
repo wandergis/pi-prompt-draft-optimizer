@@ -26,6 +26,7 @@ import {
 	SuggestionCache,
 	suggestCacheKey,
 } from "../../src/suggest.js";
+import { createSuggestWidgetComponent } from "../../src/suggest-widget.js";
 import { formatMissingTokens } from "../../src/validate.js";
 
 const TIMEOUT_MS = 45_000;
@@ -84,10 +85,17 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 
 	function showSuggestions(replies: readonly string[], ctx: ExtensionContext): void {
 		if (replies.length === 0) return;
-		currentSuggestions = [...replies];
+		const items = [...replies];
+		currentSuggestions = items;
 		suggestionWidgetVisible = true;
-		const lines = ["建议回复：", ...replies.map((reply, index) => `${index + 1}) ${reply}`)];
-		ctx.ui.setWidget(SUGGEST_WIDGET_KEY, lines, { placement: "belowEditor" });
+		ctx.ui.setWidget(SUGGEST_WIDGET_KEY, (tui, theme) =>
+			createSuggestWidgetComponent({
+				replies: items,
+				tui,
+				theme,
+				onAccept: (index) => acceptSuggestion(index, ctx),
+			}),
+		);
 	}
 
 	function acceptSuggestion(index: number, ctx: ExtensionContext): void {
@@ -291,6 +299,25 @@ export default function promptOptimizerExtension(pi: ExtensionAPI) {
 				ctx.ui.notify("已还原上一次优化前的原文。", "info");
 			} catch (error) {
 				ctx.ui.notify(`还原失败：${describeError(error)}`, "error");
+			}
+		},
+	});
+
+	pi.registerCommand("suggest", {
+		description: "用键盘选择当前建议回复并填入输入框",
+		handler: async (_args, ctx) => {
+			if (currentSuggestions.length === 0) {
+				ctx.ui.notify("当前没有建议回复。", "warning");
+				return;
+			}
+			const replies = [...currentSuggestions];
+			try {
+				const choice = await ctx.ui.select("选择建议回复（回车填入）", replies);
+				if (choice === undefined) return;
+				const index = replies.indexOf(choice);
+				if (index >= 0) acceptSuggestion(index, ctx);
+			} catch (error) {
+				ctx.ui.notify(`选择建议回复失败：${describeError(error)}`, "error");
 			}
 		},
 	});
