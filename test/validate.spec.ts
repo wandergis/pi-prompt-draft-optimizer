@@ -41,6 +41,26 @@ describe("extractPreservedTokens", () => {
 		]);
 	});
 
+	it("extracts attachment and paste placeholders", () => {
+		const draft = [
+			"看 [Image #02] 和 [paste #1 +123 lines]，再对比 [Image #1] 与 [paste #2 1234 chars]。",
+			"```txt",
+			"keep [Image #99] inside code untouched",
+			"```",
+		].join("\n");
+		expect(extractPreservedTokens(draft)).toEqual([
+			"[Image #02]",
+			"[paste #1 +123 lines]",
+			"[Image #1]",
+			"[paste #2 1234 chars]",
+			"```txt\nkeep [Image #99] inside code untouched\n```",
+		]);
+	});
+
+	it("ignores malformed placeholders", () => {
+		expect(extractPreservedTokens("[Image #x] [Image #] [paste #1] [image #1]")).toEqual([]);
+	});
+
 	it("deduplicates repeated tokens", () => {
 		const draft = "看 @src/app.ts，再看一次 @src/app.ts，然后跑 /test 和 /test";
 		expect(extractPreservedTokens(draft)).toEqual(["@src/app.ts", "/test"]);
@@ -67,6 +87,17 @@ describe("findMissingPreservedTokens", () => {
 			"@[文档](https://example.com/a)",
 			"```js\nconst x = 1;\n```",
 		]);
+	});
+
+	it("reports missing attachment and paste placeholders", () => {
+		const withPlaceholders = "看看 [Image #02] 和 [paste #1 +123 lines]，解释一下报错";
+		expect(findMissingPreservedTokens(withPlaceholders, "看看图片和粘贴内容，解释一下报错")).toEqual([
+			"[Image #02]",
+			"[paste #1 +123 lines]",
+		]);
+		expect(findMissingPreservedTokens(withPlaceholders, "看看 [Image #02] 和 [paste #1 +123 lines]，解释报错")).toEqual(
+			[],
+		);
 	});
 });
 

@@ -11,6 +11,11 @@ describe("OPTIMIZER_SYSTEM_PROMPT", () => {
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("@agent");
 		expect(OPTIMIZER_SYSTEM_PROMPT).not.toContain("@skill");
 		expect(OPTIMIZER_SYSTEM_PROMPT).not.toContain("$skill");
+		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("Attachment and paste placeholders");
+		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("[Image #N]");
+		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("[paste #N ...]");
+		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("[paste #1 +123 lines]");
+		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("[paste #1 1234 chars]");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("/command and their arguments");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("error messages");
 		expect(OPTIMIZER_SYSTEM_PROMPT).toContain("variable and symbol names");
