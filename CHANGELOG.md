@@ -1,12 +1,5 @@
 # Changelog
 
-## [Unreleased]
-
-### Added
-
-- 优化器 system prompt 和保留 token 校验新增附件/粘贴占位符：`[Image #N]`、`[paste #N ...]`（如 `[paste #1 +123 lines]`、`[paste #1 1234 chars]`）。改写时原样保留，缺失时触发原有的回退原文逻辑。
-- 补充 `test/prompt.spec.ts` 和 `test/validate.spec.ts` 中的占位符测试。
-
 ## [0.6.0] - 2026-12-30
 
 ### Added
@@ -14,6 +7,8 @@
 - 建议回复改为输入框上方的自定义 widget：标题 `✦ 建议回复  (点击或按 Alt+1/2/3 填入)`，每条建议带序号和高亮背景，鼠标悬停时高亮当前行，所有行按终端宽度截断。
 - 支持鼠标左键点击建议填入输入框（fullscreen 模式）；新增 `/suggest` 命令用键盘选择建议；保留 `Alt+1` / `Alt+2` / `Alt+3` 快捷键。
 - 新增 `src/suggest-widget.ts`（行布局、坐标映射、悬停状态和组件）和 `test/suggest-widget.spec.ts`。
+- 优化器 system prompt 和保留 token 校验新增附件/粘贴占位符：`[Image #N]`、`[paste #N ...]`（如 `[paste #1 +123 lines]`、`[paste #1 1234 chars]`）。改写时原样保留，缺失时触发原有的回退原文逻辑。
+- 补充 `test/prompt.spec.ts` 和 `test/validate.spec.ts` 中的占位符测试。
 
 ### Changed
 
