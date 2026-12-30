@@ -17,6 +17,7 @@ type HarnessOptions = {
 	flag?: unknown;
 	settings?: unknown;
 	branch?: unknown[];
+	select?: (title: string, options: string[]) => string | undefined | Promise<string | undefined>;
 };
 
 function createHarness(
@@ -52,7 +53,16 @@ function createHarness(
 	const editor = { text: "" };
 	const statuses: Array<{ key: string; text: string | undefined }> = [];
 	const notifications: Array<{ message: string; type: string | undefined }> = [];
-	const widgets: Array<{ key: string; content: string[] | undefined; options?: unknown }> = [];
+	type WidgetFactory = (tui: unknown, theme: unknown) => any;
+	const widgets: Array<{ key: string; content: string[] | WidgetFactory | undefined; options?: unknown }> = [];
+	const selectCalls: Array<{ title: string; options: string[] }> = [];
+	const requestRender = vi.fn();
+	const fakeTui = { requestRender };
+	const fakeTheme = {
+		fg: (color: string, text: string) => `<fg:${color}>${text}</fg:${color}>`,
+		bg: (color: string, text: string) => `<bg:${color}>${text}</bg:${color}>`,
+		bold: (text: string) => `<b>${text}</b>`,
+	};
 	const ui = {
 		getEditorText: () => editor.text,
 		setEditorText: (text: string) => {
@@ -61,11 +71,15 @@ function createHarness(
 		setStatus: (key: string, text: string | undefined) => {
 			statuses.push({ key, text });
 		},
-		setWidget: (key: string, content: string[] | undefined, widgetOptions?: unknown) => {
+		setWidget: (key: string, content: string[] | WidgetFactory | undefined, widgetOptions?: unknown) => {
 			widgets.push({ key, content, options: widgetOptions });
 		},
 		notify: (message: string, type?: string) => {
 			notifications.push({ message, type });
+		},
+		select: async (title: string, choices: string[]) => {
+			selectCalls.push({ title, options: choices });
+			return options.select?.(title, choices);
 		},
 	};
 	const streamSimple = vi.fn((model: unknown, context: any, options: any) => ({
@@ -91,6 +105,11 @@ function createHarness(
 		await emit("session_start", { reason: "startup" });
 	};
 
+	const createWidgetComponent = (entry: { content: string[] | WidgetFactory | undefined }) => {
+		if (typeof entry.content !== "function") return undefined;
+		return entry.content(fakeTui, fakeTheme);
+	};
+
 	return {
 		commands,
 		shortcuts,
@@ -99,9 +118,12 @@ function createHarness(
 		statuses,
 		notifications,
 		widgets,
+		selectCalls,
+		requestRender,
 		streamSimple,
 		ctx,
 		emit,
+		createWidgetComponent,
 		startSession,
 	};
 }
@@ -506,8 +528,16 @@ describe("prompt optimizer extension", () => {
 			expect(requestOptions.signal).toBeInstanceOf(AbortSignal);
 
 			const shown = h.widgets.find((widget) => widget.content) ?? h.widgets.at(-1)!;
-			expect(shown.content).toEqual(["建议回复：", "1) 提交吧", "2) 先跑测试"]);
-			expect(shown.options).toEqual({ placement: "belowEditor" });
+			expect(shown.options).toBeUndefined();
+			const component = h.createWidgetComponent(shown);
+			expect(component).toBeDefined();
+			const lines = component.render(80).join("\n");
+			expect(lines).toContain("✦ 建议回复");
+			expect(lines).toContain("Alt+1/2/3");
+			expect(lines).toContain("1)");
+			expect(lines).toContain("提交吧");
+			expect(lines).toContain("2)");
+			expect(lines).toContain("先跑测试");
 			expect(h.notifications).toHaveLength(0);
 		});
 
@@ -577,6 +607,94 @@ describe("prompt optimizer extension", () => {
 
 			await h.shortcuts.get("alt+3")!.handler(h.ctx);
 			expect(h.editor.text).toBe("提交吧");
+		});
+
+		it("fills the editor when a suggestion row is clicked and clears the widget", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧","先跑测试","改一下再提交"]}'), {
+				branch,
+			});
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(h.widgets.some((widget) => typeof widget.content === "function")).toBe(true);
+			});
+			const entry = h.widgets.find((widget) => typeof widget.content === "function")!;
+			const component = h.createWidgetComponent(entry)!;
+			expect(component.render(80)).toHaveLength(4);
+
+			const result = component.handleMouse({
+				type: "click",
+				button: "left",
+				x: 2,
+				y: 2,
+				width: 80,
+				height: 4,
+				screenX: 2,
+				screenY: 12,
+				shift: false,
+				alt: false,
+				ctrl: false,
+				clickCount: 1,
+			});
+
+			expect(result).toEqual({ handled: true });
+			expect(h.editor.text).toBe("先跑测试");
+			expect(h.widgets.at(-1)).toMatchObject({ key: "prompt-suggestions", content: undefined });
+		});
+
+		it("does not select on title, blank, or out-of-range clicks", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧","先跑测试"]}'), { branch });
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(h.widgets.some((widget) => typeof widget.content === "function")).toBe(true);
+			});
+			const entry = h.widgets.find((widget) => typeof widget.content === "function")!;
+			const component = h.createWidgetComponent(entry)!;
+
+			const base = {
+				type: "click" as const,
+				button: "left" as const,
+				width: 80,
+				height: 3,
+				screenX: 0,
+				screenY: 0,
+				shift: false,
+				alt: false,
+				ctrl: false,
+			};
+			expect(component.handleMouse({ ...base, x: 2, y: 0 })).toBeUndefined();
+			expect(component.handleMouse({ ...base, x: 2, y: 9 })).toBeUndefined();
+			expect(component.handleMouse({ ...base, x: 80, y: 1 })).toBeUndefined();
+			expect(h.editor.text).toBe("");
+			expect(typeof h.widgets.at(-1)?.content).toBe("function");
+		});
+
+		it("selects a suggestion through /suggest", async () => {
+			const h = createHarness(async () => stopResponse('{"replies":["提交吧","先跑测试"]}'), {
+				branch,
+				select: (_title, choices) => choices[1],
+			});
+			await h.emit("agent_settled", { aborted: false });
+			await vi.waitFor(() => {
+				expect(h.widgets.some((widget) => typeof widget.content === "function")).toBe(true);
+			});
+
+			await h.commands.get("suggest")!.handler("", h.ctx);
+
+			expect(h.selectCalls).toEqual([
+				{ title: "选择建议回复（回车填入）", options: ["提交吧", "先跑测试"] },
+			]);
+			expect(h.editor.text).toBe("先跑测试");
+			expect(h.widgets.at(-1)).toMatchObject({ key: "prompt-suggestions", content: undefined });
+		});
+
+		it("notifies when /suggest has no suggestions", async () => {
+			const h = createHarness(async () => stopResponse("{}"));
+
+			await h.commands.get("suggest")!.handler("", h.ctx);
+
+			expect(h.selectCalls).toHaveLength(0);
+			expect(h.notifications.at(-1)?.message).toContain("没有建议回复");
+			expect(h.editor.text).toBe("");
 		});
 
 		it("clears suggestions on input and agent_start", async () => {
