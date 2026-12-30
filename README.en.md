@@ -89,9 +89,11 @@ The shortcut uses Pi's KeyId format (for example `ctrl+alt+p`, `shift+tab`, `f9`
 
 ## Auto reply suggestions (Pi extension)
 
-After each agent turn finishes (`agent_settled`, after any automatic retry or compaction), the Pi extension asks the current model for 0 to 3 short replies you might send next. They appear below the editor in a `建议回复：` widget as `1) ...`, `2) ...`, `3) ...`. Nothing is shown when the model returns no replies, the run was aborted, there is no UI (print/JSON mode), the last message is from the user, or the request fails or times out (20 seconds).
+After each agent turn finishes (`agent_settled`, after any automatic retry or compaction), the Pi extension asks the current model for 0 to 3 short replies you might send next. They appear above the editor in a custom widget titled `✦ 建议回复  (点击或按 Alt+1/2/3 填入)`. Each suggestion has its own numbered row with a highlight background, and the row under the cursor is highlighted. Nothing is shown when the model returns no replies, the run was aborted, there is no UI (print/JSON mode), the last message is from the user, or the request fails or times out (20 seconds).
 
-- `Alt+1`, `Alt+2`, `Alt+3` put the matching suggestion into the editor. Nothing is sent automatically, and accepting a suggestion clears the widget.
+- In fullscreen mode, left-click a suggestion row, or press `Alt+1`, `Alt+2`, or `Alt+3`, to put the matching suggestion into the editor. Nothing is sent automatically, and accepting a suggestion clears the widget.
+- Run `/suggest` to pick a suggestion from a keyboard list (Enter fills it in). It shows a notice when there are no suggestions.
+- Regular mode leaves the mouse to the terminal; use `Alt+1/2/3` or `/suggest` there.
 - Sending a new message or starting a new run clears the current suggestions.
 - To turn the feature off, set `promptOptimizer.suggestions` to `false` in `~/.pi/agent/settings.json`:
 
@@ -167,7 +169,7 @@ claude plugin test .     # Claude Code mod tests: tests/*.test.ts
 claude plugin validate . # validate the Claude Code plugin manifest and hooks module
 ```
 
-- `extensions/prompt-optimizer/index.ts`: extension entry point; registers `/optimize`, `/revert`, `Ctrl+Alt+O`, and the reply suggestion widget and shortcuts.
+- `extensions/prompt-optimizer/index.ts`: extension entry point; registers `/optimize`, `/revert`, `/suggest`, `Ctrl+Alt+O`, and the reply suggestion widget and shortcuts.
 - `hooks/register.ts`: Claude Code mod entry; registers `/optimize` and `/revert` and writes back with `$.prompt.fill`.
 - `src/optimize.ts`: cleanup + validation + fallback shared by the Pi and Claude Code adapters.
 - `src/prompt.ts`: system prompt for the optimizer.
@@ -176,6 +178,7 @@ claude plugin validate . # validate the Claude Code plugin manifest and hooks mo
 - `src/validate.ts`: preserved-content extraction and validation (references, mentions, commands, code blocks).
 - `src/shortcut.ts`: shortcut config parsing, validation, and formatting.
 - `src/suggest.ts`: reply suggestion system prompt, prompt builder, output parsing and cleaning, cache, and settings helpers.
+- `src/suggest-widget.ts`: suggestion widget row layout, row mapping, hover state, and the custom render/mouse component.
 - `test/`: vitest unit tests (`*.spec.ts`); `tests/`: Claude Code mod tests run by `claude plugin test` (`*.test.ts`).
 
 ---

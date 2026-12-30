@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0] - 2026-12-30
+
+### Added
+
+- 建议回复改为输入框上方的自定义 widget：标题 `✦ 建议回复  (点击或按 Alt+1/2/3 填入)`，每条建议带序号和高亮背景，鼠标悬停时高亮当前行，所有行按终端宽度截断。
+- 支持鼠标左键点击建议填入输入框（fullscreen 模式）；新增 `/suggest` 命令用键盘选择建议；保留 `Alt+1` / `Alt+2` / `Alt+3` 快捷键。
+- 新增 `src/suggest-widget.ts`（行布局、坐标映射、悬停状态和组件）和 `test/suggest-widget.spec.ts`。
+
+### Changed
+
+- 建议回复 widget 从输入框下方（`belowEditor`）移到默认的输入框上方（`aboveEditor`）。
+- `package.json` 的 `peerDependencies` 增加 `@earendil-works/pi-tui`。
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

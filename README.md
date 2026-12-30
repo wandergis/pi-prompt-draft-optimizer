@@ -89,9 +89,11 @@ PI_PROMPT_OPTIMIZER_SHORTCUT=ctrl+alt+p pi
 
 ## 自动建议回复（Pi 扩展）
 
-每轮 agent 结束后（`agent_settled`，已经过自动重试和 compaction），Pi 扩展会调用当前模型生成 0 到 3 条你可能接下来要发的短回复，显示在输入框下方的 `建议回复：` widget 里，格式是 `1) ...`、`2) ...`、`3) ...`。模型返回空、本轮被中止、没有 UI（print/JSON 模式）、最后一条消息来自用户，或者请求失败/超过 20 秒时，不显示 widget。
+每轮 agent 结束后（`agent_settled`，已经过自动重试和 compaction），Pi 扩展会调用当前模型生成 0 到 3 条你可能接下来要发的短回复，显示在输入框上方的自定义 widget 里。标题是 `✦ 建议回复  (点击或按 Alt+1/2/3 填入)`，每条建议单独一行，带序号和高亮背景，鼠标悬停时高亮当前行。模型返回空、本轮被中止、没有 UI（print/JSON 模式）、最后一条消息来自用户，或者请求失败/超过 20 秒时，不显示 widget。
 
-- 按 `Alt+1`、`Alt+2`、`Alt+3` 把对应建议填入输入框，不会自动发送；填入后 widget 清除。
+- 在 fullscreen 模式下用鼠标左键点击某条建议，或按 `Alt+1`、`Alt+2`、`Alt+3`，把对应建议填入输入框，不会自动发送；填入后 widget 清除。
+- 也可以输入 `/suggest`，用选择列表挑一条建议（回车填入）。没有当前建议时会提示。
+- regular 模式下终端接管鼠标，用 `Alt+1/2/3` 或 `/suggest`。
 - 自己发送新消息或开始新的 run 时，旧建议会清除。
 - 关闭方法：在 `~/.pi/agent/settings.json` 里把 `promptOptimizer.suggestions` 设为 `false`：
 
@@ -167,7 +169,7 @@ claude plugin test .     # Claude Code mod 测试：tests/*.test.ts
 claude plugin validate . # 校验 Claude Code 插件清单和 hooks 模块
 ```
 
-- `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert`、`Ctrl+Alt+O`，以及建议回复 widget 和快捷键。
+- `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert`、`/suggest`、`Ctrl+Alt+O`，以及建议回复 widget 和快捷键。
 - `hooks/register.ts`：Claude Code mod 入口，注册 `/optimize`、`/revert` 并调用 `$.prompt.fill` 写回输入框。
 - `src/optimize.ts`：清理 + 校验 + 回退逻辑，供 Pi 和 Claude Code 两个适配器共用。
 - `src/prompt.ts`：优化器的 system prompt。
@@ -176,6 +178,7 @@ claude plugin validate . # 校验 Claude Code 插件清单和 hooks 模块
 - `src/validate.ts`：保留内容（引用、提及、命令、代码块）提取与校验。
 - `src/shortcut.ts`：快捷键配置解析、校验和格式化。
 - `src/suggest.ts`：建议回复的 system prompt、提示词拼接、输出解析与清洗、缓存和开关读取。
+- `src/suggest-widget.ts`：建议回复 widget 的行布局、行号映射、悬停状态和自定义组件渲染/鼠标处理。
 - `test/`：vitest 单测（`*.spec.ts`）；`tests/`：`claude plugin test` 跑的 Claude Code mod 测试（`*.test.ts`）。
 
 ---
