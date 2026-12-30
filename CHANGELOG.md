@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- 优化器 system prompt 和保留 token 校验新增附件/粘贴占位符：`[Image #N]`、`[paste #N ...]`（如 `[paste #1 +123 lines]`、`[paste #1 1234 chars]`）。改写时原样保留，缺失时触发原有的回退原文逻辑。
+- 补充 `test/prompt.spec.ts` 和 `test/validate.spec.ts` 中的占位符测试。
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
