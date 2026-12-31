@@ -82,12 +82,15 @@ function stubUi(on: TestOn) {
 	return { toasts, statuses };
 }
 
-function stubFill(on: TestOn, options: { isFilled?: boolean; refusal?: string } = {}) {
+function stubFill(on: TestOn, options: { isFilled?: boolean } = {}) {
 	const fills: string[] = [];
 	on("prompt.fill", ($, e) => {
 		fills.push(e.text);
 		if (options.isFilled === false) {
-			return { isFilled: false, refusal: options.refusal ?? "no_composer", text: "", cursor: 0 };
+			// A hook's own refusal carries no cause; the engine's own causes
+			// (no_composer, dialog, unanswered) are classified in src/fill.ts and
+			// covered by test/fill.spec.ts.
+			return { isFilled: false, text: "", cursor: 0 };
 		}
 		return { isFilled: true, text: e.text, cursor: e.text.length };
 	});
@@ -171,16 +174,34 @@ test("keeps the draft and reports the failure when the model does not answer", a
 	expect(ui.toasts.some((text) => text.includes("优化失败"))).toBe(true);
 });
 
-test("prints the optimized prompt when no prompt box is available (headless)", async ($, on) => {
+test("keeps the optimized prompt out of the transcript when the fill is refused", async ($, on) => {
 	stubSession(on);
-	stubUi(on);
-	stubFill(on, { isFilled: false, refusal: "no_composer" });
+	const ui = stubUi(on);
+	const fills = stubFill(on, { isFilled: false });
 	answeredModel(on, "优化后的提示词");
 
 	const answer = await runCommand($, "optimize", "原始提示词");
 
-	expect(answer.text).toBe("优化后的提示词");
-	expect(answer.isTextDisplayOnly).toBeUndefined();
+	expect(fills).toEqual(["优化后的提示词"]);
+	expect(answer.text).toContain("未能写入");
+	expect(answer.text).not.toContain("优化后的提示词");
+	expect(answer.isTextDisplayOnly).toBe(true);
+	expect(ui.toasts.some((text) => text.includes("未能写入"))).toBe(true);
+});
+
+test("does not print the draft when a fallback fill is refused", async ($, on) => {
+	stubSession(on);
+	const ui = stubUi(on);
+	stubFill(on, { isFilled: false });
+	answeredModel(on, "请查看相关报错。");
+
+	const draft = "帮我看看 @src/app.ts 的报错";
+	const answer = await runCommand($, "optimize", draft);
+
+	expect(answer.text).toContain("未能写入");
+	expect(answer.text).not.toContain(draft);
+	expect(answer.isTextDisplayOnly).toBe(true);
+	expect(ui.toasts.some((text) => text.includes("未能写入"))).toBe(true);
 });
 
 test("retries with the small model when the session model is refused", async ($, on) => {

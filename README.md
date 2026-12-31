@@ -172,6 +172,7 @@ claude plugin validate . # 校验 Claude Code 插件清单和 hooks 模块
 - `extensions/prompt-optimizer/index.ts`：扩展入口，注册 `/optimize`、`/revert`、`/suggest`、`Ctrl+Alt+O`，以及建议回复 widget 和快捷键。
 - `hooks/register.ts`：Claude Code mod 入口，注册 `/optimize`、`/revert` 并调用 `$.prompt.fill` 写回输入框。
 - `src/optimize.ts`：清理 + 校验 + 回退逻辑，供 Pi 和 Claude Code 两个适配器共用。
+- `src/fill.ts`：Claude Code mod 的 `$.prompt.fill` 结果分类（仅 `no_composer` 走打印回退，其余拒绝只提示、不写入对话）。
 - `src/prompt.ts`：优化器的 system prompt。
 - `src/clean.ts`：输出清理函数（剥围栏、剥引号）。
 - `src/context.ts`：草稿截断、会话上下文块构建。

@@ -172,6 +172,7 @@ claude plugin validate . # validate the Claude Code plugin manifest and hooks mo
 - `extensions/prompt-optimizer/index.ts`: extension entry point; registers `/optimize`, `/revert`, `/suggest`, `Ctrl+Alt+O`, and the reply suggestion widget and shortcuts.
 - `hooks/register.ts`: Claude Code mod entry; registers `/optimize` and `/revert` and writes back with `$.prompt.fill`.
 - `src/optimize.ts`: cleanup + validation + fallback shared by the Pi and Claude Code adapters.
+- `src/fill.ts`: classifies Claude Code mod `$.prompt.fill` results (only `no_composer` takes the printed fallback; other refusals only toast and stay out of the transcript).
 - `src/prompt.ts`: system prompt for the optimizer.
 - `src/clean.ts`: output cleanup helpers (fences and quotes).
 - `src/context.ts`: draft truncation and session context block builder.

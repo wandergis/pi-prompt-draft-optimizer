@@ -6,6 +6,7 @@ import {
 	type OptimizationContext,
 } from "../src/context.js";
 import { finalizeOptimizedText } from "../src/optimize.js";
+import { classifyPromptFill, describeRefusedFill } from "../src/fill.js";
 import { OPTIMIZER_SYSTEM_PROMPT } from "../src/prompt.js";
 import { formatMissingTokens } from "../src/validate.js";
 
@@ -178,9 +179,12 @@ async function optimizeDraftWithModel($: ModsApi, draft: string): Promise<Optimi
 }
 
 /**
- * Writes the outcome back into the prompt box. Where no box can take it
- * (headless `claude -p`, or a dialog holding the keys), returns text so the
- * command's output carries the result instead.
+ * Writes the outcome back into the prompt box. Only a headless run with no
+ * prompt box (`refusal: "no_composer"`) prints the result as command output,
+ * and that output is person-only: a hook's plain `text` enters the model's
+ * later requests, and the optimized prompt must never be sent without the
+ * user reviewing it first. Other refusals (a dialog holding the keys, an app
+ * that did not answer, a hook refusal) only toast.
  */
 async function writeBackOutcome($: ModsApi, draft: string, outcome: OptimizeOutcome): Promise<CommandResult> {
 	if (outcome.kind === "failed") {
@@ -196,28 +200,34 @@ async function writeBackOutcome($: ModsApi, draft: string, outcome: OptimizeOutc
 
 	lastOriginal = draft;
 	const filled = await $.prompt.fill({ text: outcome.text, mode: "replace" });
+	const disposition = classifyPromptFill(filled);
 
-	if (outcome.kind === "fallback") {
-		const message = `优化结果缺少必须保留的内容（${formatMissingTokens(outcome.missing)}），已回退并保留原文。`;
-		if (filled.isFilled) {
-			$.ui.toast(message, { timeoutMs: 8000 });
-			return {};
-		}
-		return { text: `${message}\n\n${outcome.text}` };
+	if (disposition === "refused") {
+		const message = describeRefusedFill(filled.refusal);
+		$.ui.toast(message, { timeoutMs: 8000 });
+		return { text: message, isTextDisplayOnly: true };
 	}
 
-	if (outcome.kind === "empty") {
-		const message = "模型没有返回内容，已保留原文。";
-		if (filled.isFilled) {
-			$.ui.toast(message);
-			return {};
-		}
-		return { text: `${message}\n\n${outcome.text}` };
+	const missingMessage =
+		outcome.kind === "fallback"
+			? `优化结果缺少必须保留的内容（${formatMissingTokens(outcome.missing)}），已回退并保留原文。`
+			: undefined;
+	const emptyMessage = outcome.kind === "empty" ? "模型没有返回内容，已保留原文。" : undefined;
+
+	if (disposition === "no_composer") {
+		// Headless run with no prompt box: print the result for the person,
+		// without feeding it into a model request.
+		const printed = missingMessage ?? emptyMessage;
+		return { text: printed ? `${printed}\n\n${outcome.text}` : outcome.text, isTextDisplayOnly: true };
 	}
 
-	if (!filled.isFilled) {
-		// No prompt box (headless run or a dialog): print the optimized prompt.
-		return { text: outcome.text };
+	if (missingMessage) {
+		$.ui.toast(missingMessage, { timeoutMs: 8000 });
+		return {};
+	}
+	if (emptyMessage) {
+		$.ui.toast(emptyMessage);
+		return {};
 	}
 
 	if (outcome.text === draft) {
