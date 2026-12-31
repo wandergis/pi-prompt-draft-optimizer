@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.1] - 2027-01-01
+
+### Added
+
+- 新增 `src/fill.ts`（`classifyPromptFill`、`describeRefusedFill`）和 `test/fill.spec.ts`，把 Claude Code mod 的 `$.prompt.fill` 结果分类为纯函数并单测。
+- 发布 workflow 在 `npm test` 之后安装固定版本 Claude Code CLI（2.1.358），运行 `claude plugin validate .` 和 `claude plugin test .`，发布前校验并测试 Claude Code mod。
+
+### Fixed
+
+- Claude Code mod：只有 `$.prompt.fill` 返回引擎自身的 `no_composer`（无输入框的 headless 场景）时才把优化结果作为命令输出打印，并标记 `isTextDisplayOnly: true`；`dialog`、`unanswered` 以及无原因的插件 hook 拒绝只 toast 提示，不再把优化结果或原文写进对话/模型后续请求。
+- 补充 `tests/claude-code-mod.test.ts` 中填充被拒绝时不打印优化结果和原文的用例。
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
