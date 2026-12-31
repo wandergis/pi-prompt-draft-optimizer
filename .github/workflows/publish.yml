@@ -50,6 +50,17 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+      # The Claude Code mod (hooks/register.ts) is tested and validated by the
+      # Claude Code CLI, not by vitest. Pin the version this repo was tested on.
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
+
+      - name: Validate Claude Code plugin
+        run: claude plugin validate .
+
+      - name: Test Claude Code mod
+        run: claude plugin test .
+
       # Trusted publishing needs npm >= 11.5.1.
       - run: npm install -g npm@latest
 
